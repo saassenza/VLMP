@@ -2,19 +2,24 @@
 """UAMMD-structured inputs (VLMP, Calvados model) for the radius-of-gyration test.
 
     python make_vlmp_rg.py [--out uammd_rg] [--time-ns 1000] [--equil-ns 20] [--versions 1 2 3] [--mode batch|one]
+                           [--proteins NAME ...] [--set-offset K]
 
 Same systems and settings as calvados_rg.py (proteins.py): one chain per simulation, BBK (Langevin) 10 fs,
 friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
 --mode batch (default): simulations are batched in UAMMD-structured simulation sets (one process advances all
   of them; batches never interact: the Verlet list pairs only particles with the same batchId). A set can only
   contain simulations with the same ensemble and the same force-field parameters, i.e. the same temperature,
-  ionic strength (Debye-Hueckel parameters) and CALVADOS version. Different versions are kept apart also when
+  ionic strength (Debye-Hueckel parameters), pH and CALVADOS version. Same pH: the charge of the HIS type
+  depends on it, and pyUAMMD merges same-name types with different properties into duplicate entries (UAMMD
+  then aborts: "Type name HIS already exists"). Different versions are kept apart also when
   the cutoffs are equal (C2, C3): pyUAMMD (appending/forceField.py, batchId mode) drops the per-type table of a
   batch whose table equals one already in the set and labels the first different table batchId 1, so mixed
   tables give wrong Ashbaugh-Hatch parameters; with one version per set the table is shared by all batches.
   The box of a set is the largest needed by its chains, (N-1)*3.8+40 A (any larger box is equivalent for an
   isolated chain).
 --mode one: one simulation per set, box (N-1)*3.8+40 A (the layout of the first runs, 21/11/2026).
+--proteins: only these proteins (keys of proteins.py); --set-offset K: number the sets from K (to add sets to
+  an existing session folder: copy simulationSets/simulationSet_* and append index.txt).
 OUT/simulationSets/simulationSet_<k>/ with one folder <protein>_C<version>/ per simulation containing
   rg.dat         unweighted radius of gyration every 10 ps (UAMMD GyrationRadius, A)
   traj.lammpstrj positions every 100 ps (unwrapped; for the mass-weighted Rg)
@@ -34,6 +39,8 @@ ap.add_argument('--out', default='uammd_rg'); ap.add_argument('--time-ns', type=
 ap.add_argument('--equil-ns', type=float, default=20.0)
 ap.add_argument('--versions', type=int, nargs='+', default=[1, 2, 3])
 ap.add_argument('--mode', choices=['batch', 'one'], default='batch')
+ap.add_argument('--proteins', nargs='+', default=list(PROTEINS))
+ap.add_argument('--set-offset', type=int, default=0)
 a = ap.parse_args()
 
 ps = picosecond2KcalMol_A_time()
@@ -41,8 +48,9 @@ dt = 0.01                                                             # ps
 nsteps = int(round((a.equil_ns + a.time_ns) * 1000 / dt))
 groups = {}                                                           # batch key -> [(name, protein, version)]
 for v in a.versions:
-    for key, p in PROTEINS.items():
-        gk = (p['temp'], p['ionic'], v) if a.mode == 'batch' else (key, v)
+    for key in a.proteins:
+        p = PROTEINS[key]
+        gk = (p['temp'], p['ionic'], p['pH'], v) if a.mode == 'batch' else (key, v)
         groups.setdefault(gk, []).append((f'{key}_C{v}', p, v))
 pool, sets = [], []
 for members in groups.values():
@@ -73,6 +81,13 @@ vlmp.loadSimulationPool(pool)
 vlmp.simulationSets = sets                            # our grouping; mode "none" keeps it (and checks it)
 vlmp.distributeSimulationPool('none')
 vlmp.setUpSimulation('.')
+if a.set_offset:                                      # renumber simulationSet_k -> simulationSet_(k+offset)
+    import shutil
+    shutil.rmtree('results', ignore_errors=True)          # symlinks of VLMP (not used here)
+    old = sorted(glob.glob('simulationSets/simulationSet_*'), key=lambda s: -int(s.split('_')[-1]))
+    for d in old:
+        k = int(d.split('_')[-1]); n = f'simulationSet_{k + a.set_offset}'
+        os.rename(f'{d}/simulationSet_{k}.json', f'{d}/{n}.json'); os.rename(d, f'simulationSets/{n}')
 nbeads = {f'{k}_C{v}': len(p['fasta']) for k, p in PROTEINS.items() for v in (1, 2, 3)}
 with open('index.txt', 'w') as f:
     f.write(f'# {nsteps} steps of {dt} ps ({a.equil_ns} ns equilibration + {a.time_ns} ns); mode {a.mode}\n'

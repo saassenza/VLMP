@@ -86,7 +86,7 @@ tau K25 (185), Tau35 (255), PNt (334), at their experimental T, ionic strength a
 Single chain, box (N-1)·0.38+4 nm, Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns equilibration + 1 µs.
 
     <calvados-env>/python -I calvados_rg.py <protein> <version> --out ref     # reference, one run (CPU)
-    PYTHONPATH=<VLMP repo> python make_vlmp_rg.py --out uammd_rg            # UAMMD-structured inputs (18 batched sets; --mode one: 30)
+    PYTHONPATH=<VLMP repo> python make_vlmp_rg.py --out uammd_rg            # UAMMD-structured inputs (27 batched sets; --mode one: 30)
     # run every simulation set: (cd uammd_rg/simulationSets/simulationSet_k && UAMMDlauncher simulationSet_k.json)
     python analyse_rg.py --ref ref --uammd uammd_rg --out rg_results.md          # --uammd optional
     python -I published_rg.py --dl <download dir>                                 # remakes published_rg.csv
@@ -103,9 +103,9 @@ C3; the 2024 Tau35 runs are at 293.2 K instead of 298 K (shown, not counted). Th
 agree with each other within about one standard error per protein, so this is the agreement to expect.
 `analyse_rg.py` compares both our reference runs and UAMMD with them.
 
-Batched sets contain only simulations with the same temperature, salt and CALVADOS version (pyUAMMD merges
-mixed per-type tables incorrectly, see `make_vlmp_rg.py`); every batch was checked identical to its
-stand-alone input (30 simulations, 360 checks).
+Batched sets contain only simulations with the same temperature, salt, pH and CALVADOS version (pyUAMMD merges
+mixed per-type tables incorrectly and duplicates the pH-dependent HIS type, see `make_vlmp_rg.py`); every batch
+was checked identical to its stand-alone input, type table included (30 simulations, 420 checks).
 
 ### 2026-11-21 — set-up (VLMP develop 1ac7ded)
 Reference runs (official package, CPU) started; UAMMD-structured runs to be done on GPU. Results will be
