@@ -83,7 +83,7 @@ Also checked on 2026-11-21 (results in the commit messages of 0d2704b and 10e9cc
 10 IDPs of the CALVADOS 2 paper (Tesei & Lindorff-Larsen 2022, Tables 1-2; `rg/proteins.py`): Hst5 (24),
 ACTR (71), Sic1 (92), A1 LCD (137), A1 LCD +7K+12D (137), A1 LCD* at 50 mM (131), α-synuclein (140),
 tau K25 (185), Tau35 (255), PNt (334), at their experimental T, ionic strength and pH; CALVADOS 1, 2, 3.
-Single chain, box (N-1)·0.38+4 nm (reference; UAMMD runs of 2026-11-21: same, at least 15 nm, see the Hst5 entry; `make_vlmp_rg.py` default since then: fixed 150 nm, equivalent for an isolated chain, `--box auto` = old rule), Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns equilibration + 1 µs.
+Single chain, box (N-1)·0.38+4 nm (reference; UAMMD runs of 2026-11-21: same, at least 15 nm, see the Hst5 entry; `make_vlmp_rg.py` default since then: fixed 1 µm (10000 A), equivalent for an isolated chain, `--box auto` = old rule), Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns equilibration + 1 µs.
 
     <calvados-env>/python -I calvados_rg.py <protein> <version> --out ref     # reference, one run (CPU)
     PYTHONPATH=<VLMP repo> python make_vlmp_rg.py --out uammd_rg            # UAMMD-structured inputs (27 batched sets; --mode one: 30)

@@ -15,10 +15,10 @@ friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
   the cutoffs are equal (C2, C3): pyUAMMD (appending/forceField.py, batchId mode) drops the per-type table of a
   batch whose table equals one already in the set and labels the first different table batchId 1, so mixed
   tables give wrong Ashbaugh-Hatch parameters; with one version per set the table is shared by all batches.
---box: cubic box side in A, default 1500 for every set: one isolated chain per simulation (dilute), so any box
+--box: cubic box side in A, default 10000 for every set: one isolated chain per simulation (dilute), so any box
   larger than the chain plus twice the cutoff (40 A) is equivalent, and a large box costs nothing in UAMMD
-  (each particle visits only its 27 neighbour cells; cell-list memory ~ (L/44 A)^3 cells, 1500 A: 4e4 cells).
-  1500 A >= the box of the official package's rule, (N-1)*3.8+40 A, for every protein here (PNt: 1305 A), so
+  (each particle visits only its 27 neighbour cells; cell-list memory ~ (L/44 A)^3 cells, 10000 A: 1.2e7 cells, ~100 MB of GPU memory).
+  10000 A >= the box of the official package's rule, (N-1)*3.8+40 A, for every protein here (PNt: 1305 A), so
   even a fully stretched chain fits; a smaller --box that breaks this rule gives a warning. This applies to
   dilute single-chain systems only: condensed systems (slabs, many chains) need their own box.
   --box auto: the box of the first runs (21/11/2026), max((N-1)*3.8+40, 150) A per set (largest of its chains).
@@ -47,7 +47,7 @@ ap.add_argument('--out', default='uammd_rg'); ap.add_argument('--time-ns', type=
 ap.add_argument('--equil-ns', type=float, default=20.0)
 ap.add_argument('--versions', type=int, nargs='+', default=[1, 2, 3])
 ap.add_argument('--mode', choices=['batch', 'one'], default='batch')
-ap.add_argument('--box', default='1500', help="cubic box side in A, or 'auto' (see docstring)")
+ap.add_argument('--box', default='10000', help="cubic box side in A, or 'auto' (see docstring)")
 ap.add_argument('--proteins', nargs='+', default=list(PROTEINS))
 ap.add_argument('--set-offset', type=int, default=0)
 a = ap.parse_args()
