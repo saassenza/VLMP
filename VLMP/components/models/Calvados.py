@@ -57,7 +57,9 @@ class Calvados(modelBase):
       - if moreover scale_ij < 0.15, the pair keeps n_ij times its Ashbaugh-Hatch and Yukawa terms,
         without cutoff (as the CustomBondForce of CALVADOS): AH = Bond2/LennardJonesType1 with
         epsilon n*lambda_ij*0.2 plus Bond2/WCA with epsilon n*(1-lambda_ij)*0.2 (one WCA entry per
-        distinct epsilon, sigma), Yukawa = Bond2/DebyeHuckel with charge product n*q_i*q_j;
+        distinct epsilon, sigma: exact but one interactor per entry, slower when there are many; a
+        dedicated UAMMD-structured potential is planned), Yukawa = Bond2/DebyeHuckel with charge product
+        n*q_i*q_j;
       - bond r0: 3.8 A if scale < 0.05, d_ij if scale > 0.15, n*3.8 + (1-n)*d_ij in between.
     Phosphorylated residues (pCALVADOS2, examples/single_pIDR of the CALVADOS repository; Rauh et al.,
     bioRxiv 10.1101/2025.03.19.644261): one-letter codes 'B' (pSer, SEP: lambda 0.0925, sigma 6.01 A,
@@ -745,6 +747,11 @@ class Calvados(modelBase):
                 forcefield["GoScaledDH"]["data"]       = scaledDH
             self.logger.info(f"[Calvados] Go: {len(goPairs)} restraints, {len(scaledAtt)} pairs with scaled AH "
                              f"({len(scaledRep)} WCA groups), {len(scaledDH)} with scaled Yukawa")
+            if scaledRep:
+                self.logger.warning(f"[Calvados] Go: the scaled Ashbaugh-Hatch terms use {len(scaledRep)} separate "
+                                    f"Bond2/WCA entries (one per distinct epsilon, sigma), each an extra interactor: "
+                                    f"exact but slower for many entries. A future UAMMD-structured version will "
+                                    f"provide a dedicated potential (single entry) to make this faster.")
 
         # Interfaces
         if len(interfaces_A)>0:
