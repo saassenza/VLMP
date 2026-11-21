@@ -24,6 +24,7 @@ import VLMP.components.simulationSteps as _simulationSteps
 
 from pyUAMMD.utils.merging.merging import mergeSimulationsSet
 from VLMP.utils.state import harmonizeTypeProperties
+from VLMP.utils.neighbourList import checkCellListBox
 
 import importlib
 import inspect
@@ -520,6 +521,9 @@ class VLMP:
                     sim.append(sim2app,mode="modelId")
                 self.logger.debug(f"[VLMP] Component \"{componentName}\" merged")
             #Simulation creation finished
+
+            #UAMMD cell list: at least 3 cells per dimension (otherwise pairs are silently counted twice)
+            checkCellListBox(sim, simulationName)
 
             ###############################################
 

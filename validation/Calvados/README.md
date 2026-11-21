@@ -83,7 +83,7 @@ Also checked on 2026-11-21 (results in the commit messages of 0d2704b and 10e9cc
 10 IDPs of the CALVADOS 2 paper (Tesei & Lindorff-Larsen 2022, Tables 1-2; `rg/proteins.py`): Hst5 (24),
 ACTR (71), Sic1 (92), A1 LCD (137), A1 LCD +7K+12D (137), A1 LCD* at 50 mM (131), α-synuclein (140),
 tau K25 (185), Tau35 (255), PNt (334), at their experimental T, ionic strength and pH; CALVADOS 1, 2, 3.
-Single chain, box (N-1)·0.38+4 nm, Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns equilibration + 1 µs.
+Single chain, box (N-1)·0.38+4 nm (UAMMD: at least 15 nm, see 2026-11-21 Hst5 entry), Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns equilibration + 1 µs.
 
     <calvados-env>/python -I calvados_rg.py <protein> <version> --out ref     # reference, one run (CPU)
     PYTHONPATH=<VLMP repo> python make_vlmp_rg.py --out uammd_rg            # UAMMD-structured inputs (27 batched sets; --mode one: 30)
@@ -106,6 +106,20 @@ agree with each other within about one standard error per protein, so this is th
 Batched sets contain only simulations with the same temperature, salt, pH and CALVADOS version (pyUAMMD merges
 mixed per-type tables incorrectly and duplicates the pH-dependent HIS type, see `make_vlmp_rg.py`); every batch
 was checked identical to its stand-alone input, type table included (30 simulations, 420 checks).
+
+### 2026-11-21 — UAMMD runs (Rocinante), Hst5 box too small → VLMP box check
+All 27 batched sets (VLMP develop 1ac7ded inputs, UAMMD-structured 13e1879) finished on Rocinante (RTX 3090,
+A40, V100; 3400-11700 steps/s). UAMMD vs published simulations, all proteins except Hst5: 32 comparisons,
+mean z -0.19, rms z 0.96, max |z| 2.6; vs our reference runs (11 available, partly incomplete): mean z +0.07,
+rms z 0.99, max |z| 2.0. No node-dependent deviations.
+Hst5: Rg 2.5% too small in C1, C2, C3 (z -5.5 to -7.8 vs three published simulations). Cause: box 127.4 A, cells
+of the UAMMD cell list 1.1 x 40 A = 44 A -> 2 cells per dimension; UAMMD then traverses the same neighbour cell
+twice and counts those pairs twice, without error (core check commented out; UAMMD-structured WISHLIST item 4).
+Fixes: `make_vlmp_rg.py` box at least 150 A (only Hst5 changes; rerun sets 27-29), and VLMP now refuses any
+simulation whose box gives fewer than 3 cells per dimension (`VLMP/utils/neighbourList.py`, called for every
+simulation; test `validation/neighbourList/test_cell_list_box.py`, 17 checks passed). Force-field checks with
+the new code: all passed, inputs byte-identical to before; regenerated Rg inputs identical except the Hst5 box.
+Final table after the Hst5 rerun and the remaining reference runs.
 
 ### 2026-11-21 — set-up (VLMP develop 1ac7ded)
 Reference runs (official package, CPU) started; UAMMD-structured runs to be done on GPU. Results will be
