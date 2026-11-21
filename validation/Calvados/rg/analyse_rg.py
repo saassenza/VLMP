@@ -102,8 +102,10 @@ def main():
     if a.uammd:
         for line in open(os.path.join(a.uammd, 'index.txt')):
             if not line.startswith('#'):
-                d, name = line.split()[:2]
-                sets[name] = os.path.join(a.uammd, d, name)
+                w = line.split()                                   # set folder, [beads,] simulations
+                for name in w[1:]:
+                    if not name.isdigit():
+                        sets[name] = os.path.join(a.uammd, w[0], name)
     pub = read_published(a.published)
     lines = ['| protein | N | version | Rg exp | Rg_mass CALVADOS | Rg_mass UAMMD | z | Rg_unw CALVADOS | Rg_unw UAMMD | z | '
              'length ref/UAMMD (ns) |', '|' + '---|' * 11]

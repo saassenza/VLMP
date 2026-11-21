@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
 """UAMMD-structured inputs (VLMP, Calvados model) for the radius-of-gyration test.
 
-    python make_vlmp_rg.py [--out uammd_rg] [--time-ns 1000] [--equil-ns 20] [--versions 1 2 3]
+    python make_vlmp_rg.py [--out uammd_rg] [--time-ns 1000] [--equil-ns 20] [--versions 1 2 3] [--mode batch|one]
 
-Same systems and settings as calvados_rg.py (proteins.py): one chain per simulation, cubic box of side
-(N-1)*3.8+40 A, BBK (Langevin) 10 fs, friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
-One simulation set per protein and version (different temperatures and salt cannot share a set):
-OUT/simulationSets/simulationSet_<k>/ with simulation folder <protein>_C<version>/ containing
+Same systems and settings as calvados_rg.py (proteins.py): one chain per simulation, BBK (Langevin) 10 fs,
+friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
+--mode batch (default): simulations are batched in UAMMD-structured simulation sets (one process advances all
+  of them; batches never interact: the Verlet list pairs only particles with the same batchId). A set can only
+  contain simulations with the same ensemble and the same force-field parameters, i.e. the same temperature,
+  ionic strength (Debye-Hueckel parameters) and CALVADOS version. Different versions are kept apart also when
+  the cutoffs are equal (C2, C3): pyUAMMD (appending/forceField.py, batchId mode) drops the per-type table of a
+  batch whose table equals one already in the set and labels the first different table batchId 1, so mixed
+  tables give wrong Ashbaugh-Hatch parameters; with one version per set the table is shared by all batches.
+  The box of a set is the largest needed by its chains, (N-1)*3.8+40 A (any larger box is equivalent for an
+  isolated chain).
+--mode one: one simulation per set, box (N-1)*3.8+40 A (the layout of the first runs, 21/11/2026).
+OUT/simulationSets/simulationSet_<k>/ with one folder <protein>_C<version>/ per simulation containing
   rg.dat         unweighted radius of gyration every 10 ps (UAMMD GyrationRadius, A)
   traj.lammpstrj positions every 100 ps (unwrapped; for the mass-weighted Rg)
-OUT/index.txt lists set -> simulation. Run each set with UAMMDlauncher simulationSet_<k>.json (from inside
-its folder); analyse with analyse_rg.py. Run without -I: VLMP imports ./working_VLMP.
+OUT/index.txt lists: set folder, number of beads, simulations. Run each set with UAMMDlauncher
+simulationSet_<k>.json from inside its folder (run_rg.sh); analyse with analyse_rg.py.
+Run without -I: VLMP imports ./working_VLMP.
 """
 import argparse, os, sys, json, glob
 here = os.path.dirname(os.path.abspath(__file__))
@@ -23,17 +33,22 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--out', default='uammd_rg'); ap.add_argument('--time-ns', type=float, default=1000.0)
 ap.add_argument('--equil-ns', type=float, default=20.0)
 ap.add_argument('--versions', type=int, nargs='+', default=[1, 2, 3])
+ap.add_argument('--mode', choices=['batch', 'one'], default='batch')
 a = ap.parse_args()
 
 ps = picosecond2KcalMol_A_time()
 dt = 0.01                                                             # ps
 nsteps = int(round((a.equil_ns + a.time_ns) * 1000 / dt))
-pool = []
+groups = {}                                                           # batch key -> [(name, protein, version)]
 for v in a.versions:
     for key, p in PROTEINS.items():
-        N = len(p['fasta'])
-        L = (N - 1) * 3.8 + 40.0                                      # A
-        name = f'{key}_C{v}'
+        gk = (p['temp'], p['ionic'], v) if a.mode == 'batch' else (key, v)
+        groups.setdefault(gk, []).append((f'{key}_C{v}', p, v))
+pool, sets = [], []
+for members in groups.values():
+    L = max((len(p['fasta']) - 1) * 3.8 + 40.0 for _, p, _ in members)   # A
+    sets.append([name for name, _, _ in members])
+    for name, p, v in members:
         pool.append({
             'system': [{'type': 'simulationName', 'parameters': {'simulationName': name}},
                        {'type': 'backup', 'parameters': {'backupIntervalStep': 10000000}}],
@@ -55,12 +70,16 @@ os.makedirs(a.out, exist_ok=True)
 os.chdir(a.out)
 vlmp = VLMP.VLMP('working_VLMP')
 vlmp.loadSimulationPool(pool)
-vlmp.distributeSimulationPool('one')                  # one simulation per set
+vlmp.simulationSets = sets                            # our grouping; mode "none" keeps it (and checks it)
+vlmp.distributeSimulationPool('none')
 vlmp.setUpSimulation('.')
+nbeads = {f'{k}_C{v}': len(p['fasta']) for k, p in PROTEINS.items() for v in (1, 2, 3)}
 with open('index.txt', 'w') as f:
-    f.write(f'# {nsteps} steps of {dt} ps ({a.equil_ns} ns equilibration + {a.time_ns} ns)\n')
+    f.write(f'# {nsteps} steps of {dt} ps ({a.equil_ns} ns equilibration + {a.time_ns} ns); mode {a.mode}\n'
+            f'# set folder, beads, simulations\n')
     for js in sorted(glob.glob('simulationSets/simulationSet_*/simulationSet_*.json'),
                      key=lambda s: int(s.split('_')[-1].split('.')[0])):
-        names = [d for d in os.listdir(os.path.dirname(js)) if os.path.isdir(os.path.join(os.path.dirname(js), d))]
-        f.write(f'{os.path.dirname(js)} {" ".join(names)}\n')
+        d = os.path.dirname(js)
+        names = sorted(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
+        f.write(f'{d} {sum(nbeads[n] for n in names)} {" ".join(names)}\n')
 print(open('index.txt').read())
