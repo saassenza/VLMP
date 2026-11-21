@@ -17,18 +17,75 @@ class Calvados(modelBase):
     Component type: model
 
     Author: Salvatore Assenza
-    Date: 14/03/2024
+    Date: 14/03/2024 (exact CALVADOS implementation: 21/11/2026)
 
-    Model for multidomain and intrinsic disordered proteins.
+    One-bead-per-residue model for intrinsically disordered and multidomain proteins (CALVADOS).
 
-    Reference: http://dx.doi.org/10.1002/pro.5172
+    References:
+      CALVADOS 1: Tesei et al., PNAS 118, e2111696118 (2021)
+      CALVADOS 2: Tesei & Lindorff-Larsen, Open Res. Europe 2, 94 (2022)
+      CALVADOS 3: Cao et al., Protein Sci. 33, e5172 (2024), http://dx.doi.org/10.1002/pro.5172
+      Reference implementation: github.com/KULL-Centre/CALVADOS (v0.9.1: calvados/components.py,
+      interactions.py, sequence.py)
 
+    By default the model reproduces the reference implementation (forces identical; see "energy
+    shifts" below):
+      - Ashbaugh-Hatch (NonBonded/SplitLennardJones): epsilon = 0.2 kcal/mol, lambda_ij and sigma_ij
+        arithmetic means, the same cutoff for ALL pairs ("cutOff" of UAMMD-structured), 2.0 nm for
+        CALVADOS 2 and 3, 4.0 nm for CALVADOS 1.
+      - Debye-Hueckel (NonBonded/DebyeHuckel): cutoff 4.0 nm for all pairs; relative permittivity of
+        water as a function of T and Debye length from the constants of the reference implementation
+        (interactions.genParamsDH); His charge 1/(1+10^(pH-6)).
+      - Charged termini (CALVADOS charge_termini="both"): +1 e and +2 Da on the first bead of each
+        chain, -1 e and +16 Da on the last one. Chains = runs of consecutive bonded beads (bonds file).
+        Written as per-particle "charge" and "mass" in the state. Residue masses = MW of the CALVADOS
+        residue tables.
+      - Bonds: harmonic, K = 8033 kJ/mol/nm^2, r0 = 0.38 nm; if at least one of the two beads belongs to
+        a domain, r0 = their distance in the coordinates file (calc_bondlength).
+      - Domains: elastic network, K = 700 kJ/mol/nm^2, between beads of the same domain closer than
+        thresholdDomain (0.9 nm) in the coordinates file, with |i-j| >= 2 (add_restraints).
+      - Bonded and restrained pairs are excluded from the non-bonded terms.
+      - Energy conventions: E = 1/2 K (r - r0)^2 (as OpenMM); kcal = 4.184 kJ.
+    Energy shifts: the reference implementation shifts the Ashbaugh-Hatch and Yukawa energies so that
+    they vanish at the cutoff. UAMMD-structured does not: every pair inside the cutoff differs from
+    CALVADOS by a constant, so FORCES (and dynamics) ARE IDENTICAL, while the potential energy differs
+    by sum_pairs(r<rc) [-U_ij(rc)].
+
+    Parameters (lengths in Angstrom):
+      sequence (required)      one-letter sequence of all beads; 'Z' = neutral, non-sticky bead
+      version                  1, 2 or 3 (default 3)
+      ionicStrength            mM (default 150)
+      pH                       (default 7.4)
+      coordinates_file         reference coordinates (one bead per line, x y z)
+      bonds_file               chain connectivity: lines "i-j" (range: i..j bonded consecutively)
+                               or "i j" (single bond); 0-based. Default: one chain
+      domains_file             one line per domain: indices and/or ranges "i-j" (inclusive)
+      thresholdDomain          elastic-network cutoff (default 9.0)
+      interfaces_file_A/_B     optional extra harmonic restraints between pairs of sets of beads
+      thresholdInterface       (VLMP extension, not in CALVADOS; default 9.0)
+      chargeTermini            "both" (default), "N", "C" or "none"
+      cutOffLJ                 Ashbaugh-Hatch cutoff (default 20.0; 40.0 for version 1)
+      cutOffDH                 Debye-Hueckel cutoff (default 40.0)
+      cutOffFactorLJ           if given, the AH cutoff is sigma_ij*cutOffFactorLJ (per pair) instead
+                               of cutOffLJ (kept to reproduce earlier inputs)
+      legacy                   True: the model as it was before 21/11/2026 (same output as before:
+                               per-pair AH cutoff 22 A * sigma_ij/sigma_max, r0 = 3.8 A for all
+                               bonds, elastic network also between i and i+1, no terminal charges,
+                               rounded constants). Default False
+      calvadosStrict           deprecated (from a local patch): True = default behaviour,
+                               False = legacy
+      absoluteCutOffLJ         deprecated, ignored (the AH cutoff is now always absolute unless
+                               cutOffFactorLJ is given)
     """
 
     def __init__(self,name,**params):
         super().__init__(_type = self.__class__.__name__,
                          _name= name,
-                         availableParameters = {"sequence", "coordinates_file", "bonds_file", "domains_file", "interfaces_file_A", "interfaces_file_B", "ionicStrength", "pH", "version", "thresholdInterface", "thresholdDomain"},
+                         availableParameters = {"sequence", "coordinates_file", "bonds_file", "domains_file",
+                                                "interfaces_file_A", "interfaces_file_B", "ionicStrength", "pH",
+                                                "version", "thresholdInterface", "thresholdDomain",
+                                                "chargeTermini", "cutOffLJ", "cutOffDH", "cutOffFactorLJ",
+                                                "legacy", "calvadosStrict", "absoluteCutOffLJ"},
                          requiredParameters  = {"sequence"},
                          definedSelections   = {"particleId"},
                          **params)
@@ -120,6 +177,15 @@ class Calvados(modelBase):
             3: CALVADOS3
         }
 
+        # Residue masses (Da) of the CALVADOS residue tables (MW column, same for all versions)
+        CALVADOS_MW = {'ALA': 71.07, 'ARG': 156.19, 'ASN': 114.1, 'ASP': 115.09, 'CYS': 103.14,
+                       'GLN': 128.13, 'GLU': 129.11, 'GLY': 57.05, 'HIS': 137.14, 'ILE': 113.16,
+                       'LEU': 113.16, 'LYS': 128.17, 'MET': 131.2, 'PHE': 147.18, 'PRO': 97.12,
+                       'SER': 87.08, 'THR': 101.11, 'TRP': 186.22, 'TYR': 163.18, 'VAL': 99.13}
+
+        # Ashbaugh-Hatch cutoff of each version (A)
+        CALVADOS_CUTOFF_LJ = {1: 40.0, 2: 20.0, 3: 20.0}
+
         ############################################################
 
         sequence = params["sequence"]
@@ -133,29 +199,87 @@ class Calvados(modelBase):
         interfaces_file_B = params.get("interfaces_file_B", None)
         thresholdInterface = params.get("thresholdInterface", 9.0)
         thresholdDomain = params.get("thresholdDomain", 9.0)
-        
+
+        if version not in CALVADOS:
+            self.logger.error(f"[Calvados] version must be 1, 2 or 3 (selected: {version})")
+            raise Exception("[Calvados] Wrong version")
+
+        legacy = bool(params.get("legacy", False))
+        if "calvadosStrict" in params:
+            self.logger.warning("[Calvados] 'calvadosStrict' is deprecated: the exact CALVADOS model is now the default "
+                                "(calvadosStrict False = 'legacy': True)")
+            if "legacy" in params and bool(params["calvadosStrict"]) == legacy:
+                self.logger.error("[Calvados] 'calvadosStrict' and 'legacy' are in contradiction")
+                raise Exception("[Calvados] Incompatible parameters")
+            legacy = not bool(params["calvadosStrict"])
+        if "absoluteCutOffLJ" in params:
+            self.logger.warning("[Calvados] 'absoluteCutOffLJ' is deprecated and ignored: the Ashbaugh-Hatch cutoff is "
+                                "absolute unless 'cutOffFactorLJ' is given")
+
+        if legacy:
+            for p in ("chargeTermini", "cutOffLJ", "cutOffDH", "cutOffFactorLJ"):
+                if p in params:
+                    self.logger.error(f"[Calvados] Parameter '{p}' cannot be used with the legacy model")
+                    raise Exception("[Calvados] Incompatible parameters")
+
+        chargeTermini = params.get("chargeTermini", "both")
+        if chargeTermini not in ("both", "N", "C", "none"):
+            self.logger.error(f"[Calvados] chargeTermini must be 'both', 'N', 'C' or 'none' (selected: {chargeTermini})")
+            raise Exception("[Calvados] Wrong parameter")
+
         Tloc = self.getEnsemble().getEnsembleComponent("temperature")
         dielectricConstant = 5321./Tloc + 233.76 - 0.9297*Tloc + 0.1417*1e-2*Tloc*Tloc - 0.8292*1e-6*Tloc*Tloc*Tloc
-        kBT = self.getUnits().getConstant("KBOLTZ")*Tloc
-        bjerrumLength = 1.6e-19*1.6e-19/(4*np.pi*8.859e-12*dielectricConstant*kBT)/4186*6.022e23
-        debyeLength= 1./np.sqrt(8*np.pi*bjerrumLength*6.022e23*ionicStrength)*1e10
 
-        # Bonded energy parameters
-        Kb = 8033./418.6 ### converted from kJ/mol nm^2 to Kcal/mol Ang^2
-        KENM = 700./418.6 ### converted from kJ/mol nm^2 to Kcal/mol Ang^2  (not sure about a factor of 2)
         r0 = 3.8 ### 0.38 nm
-        self.logger.info(f"Kb = {Kb}, r0 = {r0}")
-
-        # Non-bonded energy parameters
         epsilon = 0.2 ### Kcal/mol
-        #cutOffLJ = 20.0 ### 2.0 nm
-        cutOffLJ = 22.0 ### 2.0 nm
-        cutOffDH = 40.0 ### 4 nm
         skin = 4.0 ### 0.4 nm
-        cutOffVerletFactor = max(cutOffLJ, cutOffDH)
-        cutOffVerletFactor = (cutOffVerletFactor + skin)/cutOffVerletFactor
-        self.logger.info(f"Dielectric = {dielectricConstant}, epsilon = {epsilon}, cutOffLJ = {cutOffLJ}, cutOffDH = {cutOffDH}")
-        
+
+        if legacy:
+            kBT = self.getUnits().getConstant("KBOLTZ")*Tloc
+            bjerrumLength = 1.6e-19*1.6e-19/(4*np.pi*8.859e-12*dielectricConstant*kBT)/4186*6.022e23
+            debyeLength= 1./np.sqrt(8*np.pi*bjerrumLength*6.022e23*ionicStrength)*1e10
+
+            # Bonded energy parameters
+            Kb = 8033./418.6 ### converted from kJ/mol nm^2 to Kcal/mol Ang^2
+            KENM = 700./418.6 ### converted from kJ/mol nm^2 to Kcal/mol Ang^2
+
+            # Non-bonded energy parameters
+            cutOffLJ = 22.0 ### per-pair cutoff sigma_ij*cutOffLJ/sigma_max
+            cutOffDH = 40.0 ### 4 nm
+            cutOffFactorLJ = None
+            self.logger.info("[Calvados] LEGACY model (as before 21/11/2026)")
+        else:
+            # constants and expressions of the reference implementation (calvados/interactions.py, genParamsDH)
+            GAS_CONSTANT = 8.3145            # J/mol/K
+            ELEMENTARY_CHARGE = 1.6021766    # 1e-19 C
+            VACUUM_PERMITTIVITY = 8.854188   # 1e-12 F/m
+            AVOGADRO_CONSTANT = 6.02214076   # 1e23 1/mol
+            thermal_energy = GAS_CONSTANT*Tloc*1e-3                                          # kJ/mol
+            bjerrum_nm = (ELEMENTARY_CHARGE**2/(4*np.pi*VACUUM_PERMITTIVITY*dielectricConstant)
+                          *AVOGADRO_CONSTANT*1000/thermal_energy)                              # nm
+            kappa = np.sqrt(8*np.pi*bjerrum_nm*(ionicStrength/1000.)*AVOGADRO_CONSTANT/10)   # 1/nm (ionicStrength in mM)
+            debyeLength = 10.0/kappa                                                          # A
+
+            Kb   = 8033./4.184/100.          # kJ/mol/nm^2 -> kcal/mol/A^2
+            KENM = 700./4.184/100.           # kJ/mol/nm^2 -> kcal/mol/A^2
+
+            cutOffLJ = float(params.get("cutOffLJ", CALVADOS_CUTOFF_LJ[version]))
+            cutOffDH = float(params.get("cutOffDH", 40.0))
+            cutOffFactorLJ = params.get("cutOffFactorLJ", None)
+            if cutOffFactorLJ is not None:
+                if "cutOffLJ" in params:
+                    self.logger.error("[Calvados] Give either 'cutOffLJ' or 'cutOffFactorLJ', not both")
+                    raise Exception("[Calvados] Incompatible parameters")
+                cutOffFactorLJ = float(cutOffFactorLJ)
+            if cutOffLJ <= 0 or cutOffDH <= 0 or (cutOffFactorLJ is not None and cutOffFactorLJ <= 0):
+                self.logger.error("[Calvados] Cutoffs must be positive")
+                raise Exception("[Calvados] Wrong parameter")
+
+        self.logger.info(f"[Calvados] version {version}, T = {Tloc} K, ionic strength = {ionicStrength} mM, pH = {pH}")
+        self.logger.info(f"[Calvados] Kb = {Kb}, KENM = {KENM} kcal/mol/A^2, r0 = {r0} A")
+        self.logger.info(f"[Calvados] Dielectric = {dielectricConstant}, Debye length = {debyeLength} A, epsilon = {epsilon}, "
+                         f"cutOffLJ = {cutOffLJ}, cutOffDH = {cutOffDH}")
+
         ############################################################
         ######################  Import files  ######################
         ############################################################
@@ -208,7 +332,7 @@ class Calvados(modelBase):
         if len(coordinates) != len(sequence):
             self.logger.error("[Calvados] Number of coordinates ({:d}) does not match sequence length ({:d})".format(len(coordinates), len(sequence)))
             raise Exception("[Calvados] Mismatch between coordinates file and sequence")
-        
+
         ### import bonds
         bonds = []
         if bonds_file != None:
@@ -307,7 +431,7 @@ class Calvados(modelBase):
         units = self.getUnits()
 
         if units.getName() != "KcalMol_A":
-            self.logger.error(f"[Calvados3] Units are not set correctly. Please set units to \"KcalMol_A\" (selected: {units.getName()})")
+            self.logger.error(f"[Calvados] Units are not set correctly. Please set units to \"KcalMol_A\" (selected: {units.getName()})")
             raise Exception("Not correct units")
 
         ############################################################
@@ -317,6 +441,9 @@ class Calvados(modelBase):
         masses  = getData("aminoacidMasses")
         radii   = getData("aminoacidRadii")
         charges = getData("aminoacidCharges")
+
+        if not legacy:
+            masses = dict(CALVADOS_MW)
 
         # In this model the charge of HIS is dictated by the Henderson-Hasselbach equation with pKa=6
         charges["HIS"] = 1./(1+np.power(10, pH-6.0))
@@ -335,6 +462,11 @@ class Calvados(modelBase):
         masses['ZZZ'] = np.mean([masses[x] for x in masses])
         radii['ZZZ'] = np.mean([radii[x] for x in radii])
 
+        for i,s in enumerate(sequence):
+            if s not in aminoacids_3to1:
+                self.logger.error(f"[Calvados] Aminoacid {s} (position {i}) not recognized")
+                raise Exception("Aminoacid not recognized")
+
         ############################################################
 
         types = self.getTypes()
@@ -346,16 +478,38 @@ class Calvados(modelBase):
 
         ############################################################
 
+        # Chain termini (exact model): a bead starts a chain if it is not bonded to the previous bead,
+        # and ends it if it is not bonded to the next one ('Z' beads are never termini)
+        nTerm = set()
+        cTerm = set()
+        if not legacy:
+            bondSet = set((min(int(b[0]),int(b[1])), max(int(b[0]),int(b[1]))) for b in bonds)
+            if chargeTermini in ("both", "N"):
+                nTerm = set(i for i in range(len(sequence)) if sequence[i] != 'Z' and (i-1, i) not in bondSet)
+            if chargeTermini in ("both", "C"):
+                cTerm = set(i for i in range(len(sequence)) if sequence[i] != 'Z' and (i, i+1) not in bondSet)
+            self.logger.info(f"[Calvados] Charged termini ({chargeTermini}): {len(nTerm)} N-termini (+1 e, +2 Da), "
+                             f"{len(cTerm)} C-termini (-1 e, +16 Da)")
+
         # State
 
         state = {}
         state["labels"] = ["id","position"]
         state["data"]   = []
 
+        if not legacy:
+            state["labels"] = ["id","position","charge","mass"]
+
         for i,s in enumerate(sequence):
             pos = np.array(coordinates[i])
             pos = pos.tolist()
-            state["data"].append([i,pos])
+            if legacy:
+                state["data"].append([i,pos])
+            else:
+                tp = aminoacids_3to1[s]
+                q = charges[tp] + (1.0 if i in nTerm else 0.0) - (1.0 if i in cTerm else 0.0)
+                m = masses[tp]  + (2.0 if i in nTerm else 0.0) + (16.0 if i in cTerm else 0.0)
+                state["data"].append([i,pos,float(q),float(m)])
 
         # Structure
 
@@ -364,11 +518,7 @@ class Calvados(modelBase):
         structure["data"]   = []
 
         for i,s in enumerate(sequence):
-            try:
-                structure["data"].append([i,aminoacids_3to1[s], 0])
-            except:
-                self.logger.error(f"[Calvados3] Aminoacid {s} not recognized")
-                raise Exception("Aminoacid not recognized")
+            structure["data"].append([i,aminoacids_3to1[s], 0])
 
         # Forcefield
 
@@ -377,20 +527,34 @@ class Calvados(modelBase):
         for i in range(len(sequence)):
             exclusions[i] = []
 
-        # chain bonds 
+        # chain bonds
         forcefield["bonds"] = {}
-        forcefield["bonds"]["type"]             = ["Bond2","HarmonicCommon_K_r0"]
-        forcefield["bonds"]["parameters"]       = {}
-        forcefield["bonds"]["parameters"]["K"]  = Kb
-        forcefield["bonds"]["parameters"]["r0"] = r0
-        forcefield["bonds"]["labels"]           = ["id_i","id_j"]
+        if legacy:
+            forcefield["bonds"]["type"]             = ["Bond2","HarmonicCommon_K_r0"]
+            forcefield["bonds"]["parameters"]       = {}
+            forcefield["bonds"]["parameters"]["K"]  = Kb
+            forcefield["bonds"]["parameters"]["r0"] = r0
+            forcefield["bonds"]["labels"]           = ["id_i","id_j"]
+        else:
+            # per-bond r0: reference distance if at least one bead is in a domain (CALVADOS calc_bondlength)
+            inDomain = set(ii for d in domains for ii in d)
+            forcefield["bonds"]["type"]             = ["Bond2","Harmonic"]
+            forcefield["bonds"]["parameters"]       = {}
+            forcefield["bonds"]["labels"]           = ["id_i","id_j","K","r0"]
         forcefield["bonds"]["data"]             = []
 
         for ibnd in range(len(bonds)):
             bnd = bonds[ibnd]
             i = int(bnd[0])
             j = int(bnd[1])
-            forcefield["bonds"]["data"].append([i,j])
+            if legacy:
+                forcefield["bonds"]["data"].append([i,j])
+            else:
+                if i in inDomain or j in inDomain:
+                    r0_ij = float(np.linalg.norm(np.array(coordinates[i]) - np.array(coordinates[j])))
+                else:
+                    r0_ij = r0
+                forcefield["bonds"]["data"].append([i,j,Kb,r0_ij])
             exclusions.setdefault(i,[]).append(j)
             exclusions.setdefault(j,[]).append(i)
 
@@ -401,19 +565,24 @@ class Calvados(modelBase):
             forcefield["ENM"]["parameters"]       = {}
             forcefield["ENM"]["labels"]           = ["id_i", "id_j", "K", "r0"]
             forcefield["ENM"]["data"]             = []
-            
+
+            coords_arr = np.asarray(coordinates, dtype=float)
             for domain_loc in domains:
-                for i_d in range(0,len(domain_loc)):
-                    for j_d in range(i_d+1,len(domain_loc)):
-                        i = domain_loc[i_d]
-                        j = domain_loc[j_d]
-                        pos_i = np.array(coordinates[i])
-                        pos_j = np.array(coordinates[j])
-                        distance = float(np.linalg.norm(pos_i-pos_j))
-                        if distance <= thresholdDomain:
-                            forcefield["ENM"]["data"].append([i, j, KENM, distance])
-                            exclusions.setdefault(i,[]).append(j)
-                            exclusions.setdefault(j,[]).append(i)
+                # candidate pairs (i_d < j_d, same order as a double loop) from a distance matrix, then the
+                # same per-pair distance and test as the original double loop
+                idx = np.asarray(domain_loc, dtype=int)
+                dmat = np.linalg.norm(coords_arr[idx][:,None,:] - coords_arr[idx][None,:,:], axis=2)
+                iu, ju = np.triu_indices(len(idx), k=1)
+                cand = dmat[iu, ju] <= thresholdDomain + 1e-6
+                for a, b in zip(iu[cand], ju[cand]):
+                    i = int(idx[a]); j = int(idx[b])
+                    if not legacy and abs(i-j) < 2:      # CALVADOS: no restraint between i and i+1
+                        continue
+                    distance = float(np.linalg.norm(np.array(coordinates[i]) - np.array(coordinates[j])))
+                    if distance <= thresholdDomain:
+                        forcefield["ENM"]["data"].append([i, j, KENM, distance])
+                        exclusions.setdefault(i,[]).append(j)
+                        exclusions.setdefault(j,[]).append(i)
 
         # Interfaces
         if len(interfaces_A)>0:
@@ -422,7 +591,7 @@ class Calvados(modelBase):
             forcefield["Interfaces"]["parameters"]       = {}
             forcefield["Interfaces"]["labels"]           = ["id_i", "id_j", "K", "r0"]
             forcefield["Interfaces"]["data"]             = []
-    
+
             for i_interface in range(len(interfaces_A)):
                 interface_loc_A = interfaces_A[i_interface]
                 interface_loc_B = interfaces_B[i_interface]
@@ -438,6 +607,15 @@ class Calvados(modelBase):
                             exclusions.setdefault(i,[]).append(j)
                             exclusions.setdefault(j,[]).append(i)
 
+        # Neighbour list: its cutoff is the largest interaction cutoff times cutOffVerletFactor
+        sigma_max = np.max([CALVADOS[version][x]["sigma"] for x in CALVADOS[version]])
+        if legacy or cutOffFactorLJ is None:
+            maxCutOffLJ = cutOffLJ
+        else:
+            maxCutOffLJ = cutOffFactorLJ*sigma_max
+        cutOffVerletFactor = max(maxCutOffLJ, cutOffDH)
+        cutOffVerletFactor = (cutOffVerletFactor + skin)/cutOffVerletFactor
+
         #NL
         for exc in exclusions:
             exclusions[exc] = sorted(list(set(exclusions[exc])))
@@ -450,11 +628,18 @@ class Calvados(modelBase):
         for i in range(len(sequence)):
             forcefield["nl"]["data"].append([i,exclusions[i]])
 
-        # HYDROPHOBIC
-        sigma_max = np.max([CALVADOS[version][x]["sigma"] for x in CALVADOS[version]])
+        # HYDROPHOBIC (Ashbaugh-Hatch)
         forcefield["hydrophobic"] = {}
         forcefield["hydrophobic"]["type"]       = ["NonBonded", "SplitLennardJones"]
-        forcefield["hydrophobic"]["parameters"] = {"cutOffFactor": cutOffLJ/sigma_max,
+        if legacy:
+            ahCut = {"cutOffFactor": cutOffLJ/sigma_max}
+        elif cutOffFactorLJ is not None:
+            ahCut = {"cutOffFactor": cutOffFactorLJ}
+            self.logger.info(f"[Calvados] Ashbaugh-Hatch cutoff per pair: sigma_ij*{cutOffFactorLJ}")
+        else:
+            ahCut = {"cutOff": cutOffLJ}
+            self.logger.info(f"[Calvados] Ashbaugh-Hatch cutoff for all pairs: {cutOffLJ} A")
+        forcefield["hydrophobic"]["parameters"] = {**ahCut,
                                                    "epsilon_r": epsilon,
                                                    "epsilon_a": epsilon,
                                                    "condition":"nonExcluded"}
@@ -470,7 +655,11 @@ class Calvados(modelBase):
         #DH
         forcefield["DH"] = {}
         forcefield["DH"]["type"]       = ["NonBonded", "DebyeHuckel"]
-        forcefield["DH"]["parameters"] = {"cutOffFactor": cutOffDH/debyeLength,
+        if legacy:
+            dhCut = {"cutOffFactor": cutOffDH/debyeLength}
+        else:
+            dhCut = {"cutOff": cutOffDH}
+        forcefield["DH"]["parameters"] = {**dhCut,
                                           "debyeLength": debyeLength,
                                           "dielectricConstant": dielectricConstant,
                                           "condition":"nonExcluded"}

@@ -14,6 +14,7 @@ import importlib
 
 import pyUAMMD
 from pyUAMMD.utils.merging.merging import mergeSimulationsSet
+from VLMP.utils.state import harmonizeTypeProperties
 
 class Protein_DNA(modelBase):
     """
@@ -133,6 +134,7 @@ class Protein_DNA(modelBase):
         # Combine the two models
         sim = pyUAMMD.simulation()
         sim.append(protein,mode="modelId")
+        harmonizeTypeProperties(sim, dna, self.getTypes().getTypes())   # Calvados has per-particle charge and mass
         sim.append(dna,mode="modelId")
         sim['topology']['forceField']['groups'] = {}
         sim['topology']['forceField']['groups']['type'] = ['Groups', 'GroupsList']

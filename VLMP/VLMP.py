@@ -23,6 +23,7 @@ import VLMP.components.integrators     as _integrators
 import VLMP.components.simulationSteps as _simulationSteps
 
 from pyUAMMD.utils.merging.merging import mergeSimulationsSet
+from VLMP.utils.state import harmonizeTypeProperties
 
 import importlib
 import inspect
@@ -514,7 +515,9 @@ class VLMP:
                 if sim is None:
                     sim = component.getSimulation(DEBUG_MODE)
                 else:
-                    sim.append(component.getSimulation(DEBUG_MODE),mode="modelId")
+                    sim2app = component.getSimulation(DEBUG_MODE)
+                    harmonizeTypeProperties(sim, sim2app, types.getTypes())   # e.g. per-particle charges in one model only
+                    sim.append(sim2app,mode="modelId")
                 self.logger.debug(f"[VLMP] Component \"{componentName}\" merged")
             #Simulation creation finished
 
