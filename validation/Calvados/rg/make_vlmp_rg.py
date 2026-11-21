@@ -15,9 +15,12 @@ friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
   the cutoffs are equal (C2, C3): pyUAMMD (appending/forceField.py, batchId mode) drops the per-type table of a
   batch whose table equals one already in the set and labels the first different table batchId 1, so mixed
   tables give wrong Ashbaugh-Hatch parameters; with one version per set the table is shared by all batches.
-  The box of a set is the largest needed by its chains, (N-1)*3.8+40 A (any larger box is equivalent for an
-  isolated chain).
---mode one: one simulation per set, box (N-1)*3.8+40 A (the layout of the first runs, 21/11/2026).
+  The box of a set is the largest needed by its chains, max((N-1)*3.8+40, 150) A (any larger box is equivalent
+  for an isolated chain). Minimum 150 A: the UAMMD cell list needs at least 3 cells per dimension, i.e.
+  box >= 3 x 1.1 (Verlet factor) x 40 A (largest cutoff, Debye-Hueckel) = 132 A; with 2 cells the neighbour cell
+  is visited twice and pairs in it interact twice, silently (UAMMD's check is commented out; found 2026-11-21:
+  Hst5, box 127.4 A, Rg 2.5% too small; WISHLIST of UAMMD-structured).
+--mode one: one simulation per set, same box rule (the layout of the first runs, 21/11/2026).
 --proteins: only these proteins (keys of proteins.py); --set-offset K: number the sets from K (to add sets to
   an existing session folder: copy simulationSets/simulationSet_* and append index.txt).
 OUT/simulationSets/simulationSet_<k>/ with one folder <protein>_C<version>/ per simulation containing
@@ -44,6 +47,7 @@ ap.add_argument('--set-offset', type=int, default=0)
 a = ap.parse_args()
 
 ps = picosecond2KcalMol_A_time()
+MIN_BOX = 150.0                                                       # A, >= 3 cells of 1.1 x 40 A (see docstring)
 dt = 0.01                                                             # ps
 nsteps = int(round((a.equil_ns + a.time_ns) * 1000 / dt))
 groups = {}                                                           # batch key -> [(name, protein, version)]
@@ -54,7 +58,7 @@ for v in a.versions:
         groups.setdefault(gk, []).append((f'{key}_C{v}', p, v))
 pool, sets = [], []
 for members in groups.values():
-    L = max((len(p['fasta']) - 1) * 3.8 + 40.0 for _, p, _ in members)   # A
+    L = max(max((len(p['fasta']) - 1) * 3.8 + 40.0 for _, p, _ in members), MIN_BOX)   # A
     sets.append([name for name, _, _ in members])
     for name, p, v in members:
         pool.append({
