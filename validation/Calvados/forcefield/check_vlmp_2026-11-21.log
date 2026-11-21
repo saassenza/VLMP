@@ -1,0 +1,125 @@
+=== idp_c3 (CALVADOS 3, 240 beads, T 298.0 K, I 150.0 mM, pH 6.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +14.4025)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.85044 A, eps_r 78.4568
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       125.8935       126.7826     126.7826     1.14e-13   3.30e-13   7.49e-15  [OK]
+  Debye-Hueckel         -0.5608        -0.5750      -0.5750    -1.37e-05   3.83e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== idp_c2 (CALVADOS 2, 240 beads, T 298.0 K, I 150.0 mM, pH 6.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +14.4025)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.85044 A, eps_r 78.4568
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       124.5914       125.5084     125.5084    -1.14e-13   3.27e-13   7.61e-15  [OK]
+  Debye-Hueckel         -0.5608        -0.5750      -0.5750    -1.37e-05   3.83e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== idp_c1 (CALVADOS 1, 240 beads, T 298.0 K, I 150.0 mM, pH 6.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +14.4025)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 40.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.85044 A, eps_r 78.4568
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       124.7559       124.8122     124.8122    -3.84e-13   3.27e-13   7.59e-15  [OK]
+  Debye-Hueckel         -0.5608        -0.5750      -0.5750    -1.37e-05   3.83e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== idp_c3_Nterm_310K_50mM (CALVADOS 3, 240 beads, T 310.0 K, I 50.0 mM, pH 7.0)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +14.9091)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 13.48591 A, eps_r 74.1885
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       125.8935       126.7826     126.7826     1.14e-13   3.30e-13   7.49e-15  [OK]
+  Debye-Hueckel         -0.2345        -0.3570      -0.3570    -8.50e-06   4.83e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== fibril_c3 (CALVADOS 3, 5720 beads, T 293.15 K, I 150.0 mM, pH 7.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total -321.0151)
+  [OK] bonds (5655 vs 5655 pairs, 0 differ; max |dr0| 4.1e-06 A, max rel dK 0.0e+00)
+  [OK] elastic network (9927 vs 9927 pairs, 0 differ; max |dr0| 9.1e-06 A, max rel dK 0.0e+00)
+  [OK] exclusions (15582 vs 15582 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.87490 A, eps_r 80.2526
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch      -284.2166      -247.6974    -247.6974    -6.76e-12   1.32e-11   1.32e-13  [OK]
+  Debye-Hueckel        131.7797       129.7759     129.7728     3.09e-03   5.61e-06   2.38e-05  [OK]
+  bonds              10136.6715     10136.6715   10136.6713     1.62e-04   8.15e-05   9.72e-07  [OK]
+  elastic network     1493.8490      1493.8490    1493.8488     1.82e-04   6.59e-05   4.41e-06  [OK]
+=== fibril_c3_2domains (CALVADOS 3, 5720 beads, T 293.15 K, I 150.0 mM, pH 7.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total -321.0151)
+  [OK] bonds (5655 vs 5655 pairs, 0 differ; max |dr0| 4.1e-06 A, max rel dK 0.0e+00)
+  [OK] elastic network (9799 vs 9799 pairs, 0 differ; max |dr0| 9.1e-06 A, max rel dK 0.0e+00)
+  [OK] exclusions (15454 vs 15454 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.87490 A, eps_r 80.2526
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       127.1101       163.6627     163.6627    -3.14e-11   5.86e-11   1.33e-13  [OK]
+  Debye-Hueckel        132.7308       130.7257     130.7226     3.11e-03   5.61e-06   2.38e-05  [OK]
+  bonds              10136.6715     10136.6715   10136.6713     1.62e-04   8.15e-05   9.72e-07  [OK]
+  elastic network     1476.2259      1476.2259    1476.2257     1.80e-04   6.59e-05   4.44e-06  [OK]
+=== phospho_c2 (CALVADOS 2, 240 beads, T 298.0 K, I 150.0 mM, pH 6.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total -5.8094)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.85044 A, eps_r 78.4568
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       124.7226       125.5450     125.5450    -1.28e-13   3.27e-13   7.49e-15  [OK]
+  Debye-Hueckel          2.2808         2.3123       2.3123     5.51e-05   6.44e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== phospho_c3 (CALVADOS 3, 240 beads, T 298.0 K, I 150.0 mM, pH 7.0)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total -9.5359)
+  [OK] bonds (238 vs 238 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] exclusions (238 vs 238 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.85044 A, eps_r 78.4568
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch       126.0372       126.8314     126.8314    -5.68e-14   3.30e-13   7.49e-15  [OK]
+  Debye-Hueckel          2.9439         2.9715       2.9715     7.08e-05   7.68e-06   2.38e-05  [OK]
+  bonds                  7.3468         7.3468       7.3468    -4.00e-14   2.26e-13   4.86e-14  [OK]
+=== af_go (CALVADOS 3, 147 beads, T 293.15 K, I 150.0 mM, pH 7.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +9.0307)
+  [OK] bonds (146 vs 146 pairs, 0 differ; max |dr0| 1.5e-06 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] Go restraints (730 vs 730 pairs; max |d sigma| / rel |d k| 1.8e-06)
+  [OK] Go scaled AH (3 vs 3 pairs, max param diff 8.4e-09)
+  [OK] Go scaled Yukawa (0 vs 0 pairs, max diff 0.0e+00)
+  [OK] exclusions (876 vs 876 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.87490 A, eps_r 80.2526
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch        -3.2836        -2.1642      -2.1642     1.90e-13   2.62e-13   1.99e-14  [OK]
+  Debye-Hueckel         -0.7745        -0.7810      -0.7810    -1.86e-05   1.32e-06   2.38e-05  [OK]
+  bonds                599.6302       599.6302     599.6302    -5.45e-06   2.61e-05   7.03e-07  [OK]
+  Go                   317.8464       317.8464     317.8468    -3.50e-04   1.36e-03   1.42e-06  [OK]
+  Go scaled AH           0.6298         (n.a.)       0.6303                2.36e-07   9.65e-08  [OK]
+  Go scaled DH           0.0000         (n.a.)       0.0000                0.00e+00   0.00e+00  [OK]
+=== af_go_lowconf (CALVADOS 3, 147 beads, T 293.15 K, I 150.0 mM, pH 7.5)
+  [OK] masses (max diff 0.00e+00 Da)
+  [OK] charges (max diff 0.00e+00 e, total +9.0307)
+  [OK] bonds (146 vs 146 pairs, 0 differ; max |dr0| 1.0e-06 A, max rel dK 0.0e+00)
+  [OK] elastic network (0 vs 0 pairs, 0 differ; max |dr0| 0.0e+00 A, max rel dK 0.0e+00)
+  [OK] Go restraints (730 vs 730 pairs; max |d sigma| / rel |d k| 1.8e-06)
+  [OK] Go scaled AH (189 vs 189 pairs, max param diff 8.4e-09)
+  [OK] Go scaled Yukawa (6 vs 6 pairs, max diff 1.1e-16)
+  [OK] exclusions (876 vs 876 pairs)
+  AH cutoff 20.0 A (all pairs), DH cutoff 40.00 A, Debye length 7.87490 A, eps_r 80.2526
+  term                  E UAMMD  E UAMMD+shift   E CALVADOS  dE(shifted)    max|dF|   |dF|/|F|
+  Ashbaugh-Hatch        -3.2836        -2.1642      -2.1642     1.90e-13   2.62e-13   1.99e-14  [OK]
+  Debye-Hueckel         -0.7745        -0.7810      -0.7810    -1.86e-05   1.32e-06   2.38e-05  [OK]
+  bonds                914.0487       914.0487     914.0487     8.83e-06   2.61e-05   5.05e-07  [OK]
+  Go                   222.5770       222.5770     222.5766     3.92e-04   1.36e-03   1.42e-06  [OK]
+  Go scaled AH         323.7467         (n.a.)     323.7877                2.36e-07   4.35e-10  [OK]
+  Go scaled DH          -0.0363         (n.a.)      -0.0363                2.58e-06   2.38e-05  [OK]
+ALL CHECKS PASSED
