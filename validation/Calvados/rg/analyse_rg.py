@@ -13,6 +13,8 @@ quantity from the reference runs. Mean over frames after equil-ns; error = stand
 Second table: mass-weighted Rg of our reference runs and of UAMMD vs the CALVADOS authors' own simulations
 (published_rg.csv, made by published_rg.py); rows with different conditions (column note) are shown but not
 counted in the z statistics. Without --uammd only the reference runs are analysed.
+If the job scripts wrote <set folder>/node.txt (node, GPU), the node is shown per simulation and the z statistics
+are also given per node (to spot a faulty node or GPU).
 """
 import argparse, os, sys, glob, csv
 import numpy as np
@@ -108,7 +110,8 @@ def main():
                         sets[name] = os.path.join(a.uammd, w[0], name)
     pub = read_published(a.published)
     lines = ['| protein | N | version | Rg exp | Rg_mass CALVADOS | Rg_mass UAMMD | z | Rg_unw CALVADOS | Rg_unw UAMMD | z | '
-             'length ref/UAMMD (ns) |', '|' + '---|' * 11]
+             'length ref/UAMMD (ns) | UAMMD node |', '|' + '---|' * 12]
+    znode = {}
     lpub = ['| protein | version | published (source, engine) | Rg_mass published | Rg_mass CALVADOS (ours) | z | '
             'Rg_mass UAMMD | z |', '|' + '---|' * 8]
     zs, zref, zuam = [], [], []
@@ -124,8 +127,11 @@ def main():
                     rm, rme = r[:, 1].mean(), block_sem(r[:, 1])
                     ru, rue = r[:, 2].mean(), block_sem(r[:, 2])
                     tr = r[-1, 0] - r[0, 0]
-            um = ume = uu = uue = np.nan; tu = 0.0
+            um = ume = uu = uue = np.nan; tu = 0.0; node = '–'
             if name in sets:
+                fn = os.path.join(os.path.dirname(sets[name]), 'node.txt')
+                if os.path.exists(fn):
+                    node = ' '.join(open(fn).read().split()[:2])
                 frg = os.path.join(sets[name], 'rg.dat')
                 ftr = os.path.join(sets[name], 'traj.lammpstrj')
                 if os.path.exists(frg):
@@ -145,16 +151,19 @@ def main():
                 continue
             z1 = (um - rm) / np.hypot(ume, rme); z2 = (uu - ru) / np.hypot(uue, rue)
             zs += [z for z in (z1, z2) if np.isfinite(z)]
+            znode.setdefault(node.split()[0], []).extend(z for z in (z1, z2) if np.isfinite(z))
             lines.append(f'| {p["label"]} | {len(p["fasta"])} | C{v} | {p["expRg"]:.2f} ± {p["expRgErr"]:.2f} | '
                          f'{fmt(rm, rme)} | {fmt(um, ume)} | {fz(z1)} | {fmt(ru, rue)} | '
-                         f'{fmt(uu, uue)} | {fz(z2)} | {tr:.0f} / {tu:.0f} |')
+                         f'{fmt(uu, uue)} | {fz(z2)} | {tr:.0f} / {tu:.0f} | {node} |')
             for src, eng, pm, pe, note in pub.get((key, v), []):
                 zr = (rm - pm) / np.hypot(rme, pe); zu = (um - pm) / np.hypot(ume, pe)
                 if not note:
                     zref += [zr] if np.isfinite(zr) else []; zuam += [zu] if np.isfinite(zu) else []
                 lpub.append(f'| {p["label"]} | C{v} | {src}, {eng}{" (*" + note + ")" if note else ""} | '
                             f'{fmt(pm, pe)} | {fmt(rm, rme)} | {fz(zr)} | {fmt(um, ume)} | {fz(zu)} |')
+    pernode = ''.join(f'\n- {n}: ' + zstats(z) for n, z in sorted(znode.items()) if n != '–' and len(z))
     txt = ('## UAMMD-structured vs the official package (our runs)\n\n' + '\n'.join(lines) + '\n\n' + zstats(zs) +
+           ('\n\nPer node:' + pernode if pernode else '') +
            '\n\n## Comparison with the CALVADOS authors\' simulations\n\n' + '\n'.join(lpub) + '\n\n' +
            'CALVADOS (ours) vs published: ' + zstats(zref) + '\n\nUAMMD vs published: ' + zstats(zuam) +
            '\n\n(*) different conditions: not counted in the z statistics.\n')
