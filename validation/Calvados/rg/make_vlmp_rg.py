@@ -2,7 +2,7 @@
 """UAMMD-structured inputs (VLMP, Calvados model) for the radius-of-gyration test.
 
     python make_vlmp_rg.py [--out uammd_rg] [--time-ns 1000] [--equil-ns 20] [--versions 1 2 3] [--mode batch|one]
-                           [--proteins NAME ...] [--set-offset K]
+                           [--proteins NAME ...] [--set-offset K] [--box L|auto]
 
 Same systems and settings as calvados_rg.py (proteins.py): one chain per simulation, BBK (Langevin) 10 fs,
 friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
@@ -15,12 +15,17 @@ friction 0.01 1/ps, the exact CALVADOS model of VLMP (defaults).
   the cutoffs are equal (C2, C3): pyUAMMD (appending/forceField.py, batchId mode) drops the per-type table of a
   batch whose table equals one already in the set and labels the first different table batchId 1, so mixed
   tables give wrong Ashbaugh-Hatch parameters; with one version per set the table is shared by all batches.
-  The box of a set is the largest needed by its chains, max((N-1)*3.8+40, 150) A (any larger box is equivalent
-  for an isolated chain). Minimum 150 A: the UAMMD cell list needs at least 3 cells per dimension, i.e.
-  box >= 3 x 1.1 (Verlet factor) x 40 A (largest cutoff, Debye-Hueckel) = 132 A; with 2 cells the neighbour cell
-  is visited twice and pairs in it interact twice, silently (UAMMD's check is commented out; found 2026-11-21:
-  Hst5, box 127.4 A, Rg 2.5% too small; WISHLIST of UAMMD-structured).
---mode one: one simulation per set, same box rule (the layout of the first runs, 21/11/2026).
+--box: cubic box side in A, default 1500 for every set: one isolated chain per simulation (dilute), so any box
+  larger than the chain plus twice the cutoff (40 A) is equivalent, and a large box costs nothing in UAMMD
+  (each particle visits only its 27 neighbour cells; cell-list memory ~ (L/44 A)^3 cells, 1500 A: 4e4 cells).
+  1500 A >= the box of the official package's rule, (N-1)*3.8+40 A, for every protein here (PNt: 1305 A), so
+  even a fully stretched chain fits; a smaller --box that breaks this rule gives a warning. This applies to
+  dilute single-chain systems only: condensed systems (slabs, many chains) need their own box.
+  --box auto: the box of the first runs (21/11/2026), max((N-1)*3.8+40, 150) A per set (largest of its chains).
+  Never below 3 x 1.1 (Verlet factor) x 40 A (largest cutoff, Debye-Hueckel) = 132 A: with fewer than 3 cells per
+  dimension the UAMMD cell list visits the neighbour cell twice and pairs in it interact twice, silently (found
+  2026-11-21: Hst5, box 127.4 A, Rg 2.5% too small; UAMMD-structured WISHLIST item 4; VLMP refuses such boxes).
+--mode one: one simulation per set (the layout of the first runs, 21/11/2026).
 --proteins: only these proteins (keys of proteins.py); --set-offset K: number the sets from K (to add sets to
   an existing session folder: copy simulationSets/simulationSet_* and append index.txt).
 OUT/simulationSets/simulationSet_<k>/ with one folder <protein>_C<version>/ per simulation containing
@@ -42,12 +47,13 @@ ap.add_argument('--out', default='uammd_rg'); ap.add_argument('--time-ns', type=
 ap.add_argument('--equil-ns', type=float, default=20.0)
 ap.add_argument('--versions', type=int, nargs='+', default=[1, 2, 3])
 ap.add_argument('--mode', choices=['batch', 'one'], default='batch')
+ap.add_argument('--box', default='1500', help="cubic box side in A, or 'auto' (see docstring)")
 ap.add_argument('--proteins', nargs='+', default=list(PROTEINS))
 ap.add_argument('--set-offset', type=int, default=0)
 a = ap.parse_args()
 
 ps = picosecond2KcalMol_A_time()
-MIN_BOX = 150.0                                                       # A, >= 3 cells of 1.1 x 40 A (see docstring)
+MIN_BOX = 150.0                                                       # A, --box auto: >= 3 cells of 1.1 x 40 A
 dt = 0.01                                                             # ps
 nsteps = int(round((a.equil_ns + a.time_ns) * 1000 / dt))
 groups = {}                                                           # batch key -> [(name, protein, version)]
@@ -58,7 +64,13 @@ for v in a.versions:
         groups.setdefault(gk, []).append((f'{key}_C{v}', p, v))
 pool, sets = [], []
 for members in groups.values():
-    L = max(max((len(p['fasta']) - 1) * 3.8 + 40.0 for _, p, _ in members), MIN_BOX)   # A
+    need = max((len(p['fasta']) - 1) * 3.8 + 40.0 for _, p, _ in members)   # A, official package's rule
+    if a.box == 'auto':
+        L = max(need, MIN_BOX)
+    else:
+        L = float(a.box)
+        if L < need:
+            print(f'warning: box {L:g} A < (N-1)*3.8+40 = {need:g} A for {[n for n, _, _ in members]}')
     sets.append([name for name, _, _ in members])
     for name, p, v in members:
         pool.append({
