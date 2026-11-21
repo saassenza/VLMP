@@ -46,6 +46,23 @@ class Calvados(modelBase):
         thresholdDomain (0.9 nm) in the coordinates file, with |i-j| >= 2 (add_restraints).
       - Bonded and restrained pairs are excluded from the non-bonded terms.
       - Energy conventions: E = 1/2 K (r - r0)^2 (as OpenMM); kcal = 4.184 kJ.
+    Go restraints (restraintType "go", AF-CALVADOS: CALVADOS components.py calc_go_scale,
+    add_restraints, calc_bondlength; bioRxiv 10.1101/2025.10.19.683306) instead of domains + elastic
+    network, from an AlphaFold model (pLDDT per residue and PAE matrix):
+      scale_ij = S(goPlddtWidth*(min(pLDDT_i,pLDDT_j)/100 - goPlddtShift)) * S(-goPaeWidth*(PAE_ij - goPaeShift)),
+      S = logistic function, PAE symmetrised; n_ij = S(-80*(scale_ij - 0.1)).
+      - pairs |i-j| >= 2 with reference distance d_ij <= thresholdDomain and scale_ij >= 0.05:
+        E = k_ij [5 (d_ij/r)^12 - 6 (d_ij/r)^10], k_ij = kGo*scale_ij (Bond2/LennardJonesType3),
+        excluded from the non-bonded terms;
+      - if moreover scale_ij < 0.15, the pair keeps n_ij times its Ashbaugh-Hatch and Yukawa terms,
+        without cutoff (as the CustomBondForce of CALVADOS): AH = Bond2/LennardJonesType1 with
+        epsilon n*lambda_ij*0.2 plus Bond2/WCA with epsilon n*(1-lambda_ij)*0.2 (one WCA entry per
+        distinct epsilon, sigma), Yukawa = Bond2/DebyeHuckel with charge product n*q_i*q_j;
+      - bond r0: 3.8 A if scale < 0.05, d_ij if scale > 0.15, n*3.8 + (1-n)*d_ij in between.
+    Phosphorylated residues (pCALVADOS2, examples/single_pIDR of the CALVADOS repository; Rauh et al.,
+    bioRxiv 10.1101/2025.03.19.644261): one-letter codes 'B' (pSer, SEP: lambda 0.0925, sigma 6.01 A,
+    MW 165.04, pKa 6.01) and 'O' (pThr, TPO: lambda 0.0013, sigma 6.35 A, MW 179.07, pKa 6.3), charge
+    -1 - 1/(1+10^(pKa-pH)). Parametrised with CALVADOS 2 (accepted with version 3 with a warning).
     Energy shifts: the reference implementation shifts the Ashbaugh-Hatch and Yukawa energies so that
     they vanish at the cutoff. UAMMD-structured does not: every pair inside the cutoff differs from
     CALVADOS by a constant, so FORCES (and dynamics) ARE IDENTICAL, while the potential energy differs
@@ -60,7 +77,14 @@ class Calvados(modelBase):
       bonds_file               chain connectivity: lines "i-j" (range: i..j bonded consecutively)
                                or "i j" (single bond); 0-based. Default: one chain
       domains_file             one line per domain: indices and/or ranges "i-j" (inclusive)
-      thresholdDomain          elastic-network cutoff (default 9.0)
+      thresholdDomain          elastic-network (or Go) distance cutoff (default 9.0)
+      restraintType            "harmonic" (default: domains + elastic network) or "go"
+      pLDDT_file               (go) pLDDT of every bead: AlphaFold PDB (mean B-factor of each residue,
+                               residues in file order) or text file (one value per line, 0-100)
+      pae_file                 (go) AlphaFold PAE JSON (EBI or ColabFold format), N x N, in A
+      kGo                      (go) Go strength, kcal/mol (default 15 kJ/mol = 3.585 kcal/mol)
+      goPlddtShift, goPlddtWidth, goPaeShift, goPaeWidth
+                               (go) logistic parameters (default 0.8, 50, 3.0 A, 1.5 1/A)
       interfaces_file_A/_B     optional extra harmonic restraints between pairs of sets of beads
       thresholdInterface       (VLMP extension, not in CALVADOS; default 9.0)
       chargeTermini            "both" (default), "N", "C" or "none"
@@ -85,7 +109,9 @@ class Calvados(modelBase):
                                                 "interfaces_file_A", "interfaces_file_B", "ionicStrength", "pH",
                                                 "version", "thresholdInterface", "thresholdDomain",
                                                 "chargeTermini", "cutOffLJ", "cutOffDH", "cutOffFactorLJ",
-                                                "legacy", "calvadosStrict", "absoluteCutOffLJ"},
+                                                "legacy", "calvadosStrict", "absoluteCutOffLJ",
+                                                "restraintType", "pLDDT_file", "pae_file", "kGo",
+                                                "goPlddtShift", "goPlddtWidth", "goPaeShift", "goPaeWidth"},
                          requiredParameters  = {"sequence"},
                          definedSelections   = {"particleId"},
                          **params)
@@ -186,6 +212,10 @@ class Calvados(modelBase):
         # Ashbaugh-Hatch cutoff of each version (A)
         CALVADOS_CUTOFF_LJ = {1: 40.0, 2: 20.0, 3: 20.0}
 
+        # Phosphorylated residues (pCALVADOS2): one-letter code, lambda, sigma (A), MW (Da), pKa
+        PHOSPHO = {'SEP': {"one": 'B', "lambda": 0.0925, "sigma": 6.01, "MW": 165.04, "pKa": 6.01},  # phosphoserine
+                   'TPO': {"one": 'O', "lambda": 0.0013, "sigma": 6.35, "MW": 179.07, "pKa": 6.3}}   # phosphothreonine
+
         ############################################################
 
         sequence = params["sequence"]
@@ -216,11 +246,46 @@ class Calvados(modelBase):
             self.logger.warning("[Calvados] 'absoluteCutOffLJ' is deprecated and ignored: the Ashbaugh-Hatch cutoff is "
                                 "absolute unless 'cutOffFactorLJ' is given")
 
+        goParams = ("pLDDT_file", "pae_file", "kGo", "goPlddtShift", "goPlddtWidth", "goPaeShift", "goPaeWidth")
         if legacy:
-            for p in ("chargeTermini", "cutOffLJ", "cutOffDH", "cutOffFactorLJ"):
+            for p in ("chargeTermini", "cutOffLJ", "cutOffDH", "cutOffFactorLJ", "restraintType") + goParams:
                 if p in params:
                     self.logger.error(f"[Calvados] Parameter '{p}' cannot be used with the legacy model")
                     raise Exception("[Calvados] Incompatible parameters")
+
+        restraintType = params.get("restraintType", "harmonic")
+        if restraintType not in ("harmonic", "go"):
+            self.logger.error(f"[Calvados] restraintType must be 'harmonic' or 'go' (selected: {restraintType})")
+            raise Exception("[Calvados] Wrong parameter")
+        useGo = (restraintType == "go")
+        if useGo:
+            for p in ("coordinates_file", "pLDDT_file", "pae_file"):
+                if params.get(p, None) is None:
+                    self.logger.error(f"[Calvados] restraintType 'go' requires '{p}'")
+                    raise Exception("[Calvados] Missing parameter")
+            if params.get("domains_file", None) is not None:
+                self.logger.error("[Calvados] restraintType 'go' does not use domains: remove 'domains_file'")
+                raise Exception("[Calvados] Incompatible parameters")
+        else:
+            for p in goParams:
+                if p in params:
+                    self.logger.error(f"[Calvados] Parameter '{p}' requires restraintType 'go'")
+                    raise Exception("[Calvados] Incompatible parameters")
+        kGo          = float(params.get("kGo", 15.0/4.184))          # kcal/mol (CALVADOS k_go = 15 kJ/mol)
+        goPlddtShift = float(params.get("goPlddtShift", 0.8))         # CALVADOS bfac_shift
+        goPlddtWidth = float(params.get("goPlddtWidth", 50.0))        # CALVADOS bfac_width
+        goPaeShift   = float(params.get("goPaeShift", 3.0))           # A (CALVADOS pae_shift 0.3 nm)
+        goPaeWidth   = float(params.get("goPaeWidth", 1.5))           # 1/A (CALVADOS pae_width 15 1/nm)
+
+        phosphoInSequence = [p for p in PHOSPHO if PHOSPHO[p]["one"] in sequence]
+        if phosphoInSequence:
+            if legacy or version == 1:
+                self.logger.error("[Calvados] Phosphorylated residues (B, O) are available only with versions 2 and 3 "
+                                  "(not legacy)")
+                raise Exception("[Calvados] Incompatible parameters")
+            if version == 3:
+                self.logger.warning("[Calvados] Phosphorylated residues (B, O) were parametrised with CALVADOS 2 "
+                                    "(pCALVADOS2); here they are combined with CALVADOS 3")
 
         chargeTermini = params.get("chargeTermini", "both")
         if chargeTermini not in ("both", "N", "C", "none"):
@@ -462,6 +527,17 @@ class Calvados(modelBase):
         masses['ZZZ'] = np.mean([masses[x] for x in masses])
         radii['ZZZ'] = np.mean([radii[x] for x in radii])
 
+        # Phosphorylated residues: types added only when present in the sequence (other inputs unchanged)
+        for p in phosphoInSequence:
+            ph = PHOSPHO[p]
+            names[p] = ph["one"]
+            aminoacids_3to1[ph["one"]] = p
+            masses[p]  = ph["MW"]
+            charges[p] = -1.0 - 1.0/(1.0 + np.power(10, ph["pKa"] - pH))
+            radii[p]   = 3.0
+            CALVADOS[version][p] = {"lambda": ph["lambda"], "sigma": ph["sigma"]}
+            self.logger.info(f"[Calvados] Phosphorylated residue {p} ({ph['one']}): charge {charges[p]:.4f} at pH {pH}")
+
         for i,s in enumerate(sequence):
             if s not in aminoacids_3to1:
                 self.logger.error(f"[Calvados] Aminoacid {s} (position {i}) not recognized")
@@ -499,6 +575,7 @@ class Calvados(modelBase):
 
         if not legacy:
             state["labels"] = ["id","position","charge","mass"]
+        qPart = []                                   # per-particle charges (exact model)
 
         for i,s in enumerate(sequence):
             pos = np.array(coordinates[i])
@@ -510,6 +587,7 @@ class Calvados(modelBase):
                 q = charges[tp] + (1.0 if i in nTerm else 0.0) - (1.0 if i in cTerm else 0.0)
                 m = masses[tp]  + (2.0 if i in nTerm else 0.0) + (16.0 if i in cTerm else 0.0)
                 state["data"].append([i,pos,float(q),float(m)])
+                qPart.append(float(q))
 
         # Structure
 
@@ -526,6 +604,25 @@ class Calvados(modelBase):
         exclusions = {}
         for i in range(len(sequence)):
             exclusions[i] = []
+
+        # Go restraints: pair scale from pLDDT and PAE (CALVADOS calc_go_scale)
+        if useGo:
+            N = len(sequence)
+            plddt = self.__readPlddt(params["pLDDT_file"])
+            pae   = self.__readPae(params["pae_file"])
+            if len(plddt) != N or pae.shape != (N, N):
+                self.logger.error(f"[Calvados] pLDDT ({len(plddt)} values) and PAE ({pae.shape}) must match the "
+                                  f"sequence ({N} beads)")
+                raise Exception("[Calvados] Wrong Go input")
+            expit = lambda x: 0.5*(1.0 + np.tanh(0.5*x))                            # logistic function
+            plddt = np.where(plddt > 0.0, plddt, 0.0)/100.0
+            pae   = 0.5*(pae + pae.T)                                                # symmetrised
+            goScale = (expit(goPlddtWidth*(np.minimum.outer(plddt, plddt) - goPlddtShift))
+                       * expit(-goPaeWidth*(pae - goPaeShift)))
+            goN = expit(-80.0*(goScale - 0.1))                                       # CALVADOS bondscale
+            coords_arr = np.asarray(coordinates, dtype=float)
+            self.logger.info(f"[Calvados] Go restraints: kGo = {kGo} kcal/mol, pLDDT shift/width = {goPlddtShift}/"
+                             f"{goPlddtWidth}, PAE shift/width = {goPaeShift} A/{goPaeWidth} 1/A")
 
         # chain bonds
         forcefield["bonds"] = {}
@@ -549,6 +646,17 @@ class Calvados(modelBase):
             j = int(bnd[1])
             if legacy:
                 forcefield["bonds"]["data"].append([i,j])
+            elif useGo:
+                # CALVADOS calc_bondlength (go): r0, reference distance, or a mixture of the two
+                d_ij = float(np.linalg.norm(np.array(coordinates[i]) - np.array(coordinates[j])))
+                s_ij = goScale[i, j]
+                if s_ij < 0.05:
+                    r0_ij = r0
+                elif s_ij > 0.15:
+                    r0_ij = d_ij
+                else:
+                    r0_ij = float(goN[i, j]*r0 + (1.0 - goN[i, j])*d_ij)
+                forcefield["bonds"]["data"].append([i,j,Kb,r0_ij])
             else:
                 if i in inDomain or j in inDomain:
                     r0_ij = float(np.linalg.norm(np.array(coordinates[i]) - np.array(coordinates[j])))
@@ -583,6 +691,60 @@ class Calvados(modelBase):
                         forcefield["ENM"]["data"].append([i, j, KENM, distance])
                         exclusions.setdefault(i,[]).append(j)
                         exclusions.setdefault(j,[]).append(i)
+
+        # Go restraints and scaled non-bonded terms (CALVADOS add_restraints, restraint_type "go")
+        if useGo:
+            goPairs, scaledAtt, scaledDH = [], [], []
+            scaledRep = {}                                                   # (epsilon, sigma) -> pairs
+            for i in range(N-2):
+                d = np.linalg.norm(coords_arr[i+2:] - coords_arr[i], axis=1)
+                for j in (np.where(d <= thresholdDomain)[0] + i + 2):
+                    j = int(j)
+                    s_ij = goScale[i, j]
+                    if s_ij < 0.05:
+                        continue
+                    goPairs.append([i, j, float(kGo*s_ij), float(d[j-i-2])])
+                    exclusions.setdefault(i,[]).append(j)
+                    exclusions.setdefault(j,[]).append(i)
+                    if s_ij < 0.15:
+                        n_ij = float(goN[i, j])
+                        ti, tj = aminoacids_3to1[sequence[i]], aminoacids_3to1[sequence[j]]
+                        lam = 0.5*(CALVADOS[version][ti]["lambda"] + CALVADOS[version][tj]["lambda"])
+                        sig = 0.5*(CALVADOS[version][ti]["sigma"]  + CALVADOS[version][tj]["sigma"])
+                        scaledAtt.append([i, j, n_ij*lam*epsilon, sig])
+                        scaledRep.setdefault((n_ij*(1.0 - lam)*epsilon, sig), []).append([i, j])
+                        qq = qPart[i]*qPart[j]
+                        if qq != 0.0:
+                            scaledDH.append([i, j, n_ij*qq, dielectricConstant, debyeLength, 1.0e5])
+
+            forcefield["Go"] = {}
+            forcefield["Go"]["type"]       = ["Bond2", "LennardJonesType3"]    # k [5 (d/r)^12 - 6 (d/r)^10]
+            forcefield["Go"]["parameters"] = {}
+            forcefield["Go"]["labels"]     = ["id_i", "id_j", "epsilon", "sigma"]
+            forcefield["Go"]["data"]       = goPairs
+            if scaledAtt:
+                # n * Ashbaugh-Hatch = n*lambda*LJ (all r) + n*(1-lambda)*WCA (r < 2^(1/6) sigma), no cutoff
+                forcefield["GoScaledAH"] = {}
+                forcefield["GoScaledAH"]["type"]       = ["Bond2", "LennardJonesType1"]
+                forcefield["GoScaledAH"]["parameters"] = {}
+                forcefield["GoScaledAH"]["labels"]     = ["id_i", "id_j", "epsilon", "sigma"]
+                forcefield["GoScaledAH"]["data"]       = scaledAtt
+                for k, ((eps_k, sig_k), pairs) in enumerate(sorted(scaledRep.items())):
+                    forcefield[f"GoScaledAH_WCA_{k}"] = {}
+                    forcefield[f"GoScaledAH_WCA_{k}"]["type"]       = ["Bond2", "WCA"]
+                    forcefield[f"GoScaledAH_WCA_{k}"]["parameters"] = {"epsilon": float(eps_k), "sigma": float(sig_k)}
+                    forcefield[f"GoScaledAH_WCA_{k}"]["labels"]     = ["id_i", "id_j"]
+                    forcefield[f"GoScaledAH_WCA_{k}"]["data"]       = pairs
+            if scaledDH:
+                # n * Yukawa, no cutoff (1e5 A)
+                forcefield["GoScaledDH"] = {}
+                forcefield["GoScaledDH"]["type"]       = ["Bond2", "DebyeHuckel"]
+                forcefield["GoScaledDH"]["parameters"] = {}
+                forcefield["GoScaledDH"]["labels"]     = ["id_i", "id_j", "chgProduct", "dielectricConstant",
+                                                          "debyeLength", "cutOff"]
+                forcefield["GoScaledDH"]["data"]       = scaledDH
+            self.logger.info(f"[Calvados] Go: {len(goPairs)} restraints, {len(scaledAtt)} pairs with scaled AH "
+                             f"({len(scaledRep)} WCA groups), {len(scaledDH)} with scaled Yukawa")
 
         # Interfaces
         if len(interfaces_A)>0:
@@ -669,6 +831,43 @@ class Calvados(modelBase):
         self.setState(state)
         self.setStructure(structure)
         self.setForceField(forcefield)
+
+    def __readPlddt(self, fileName):
+        """pLDDT of every residue: mean B-factor of its atoms in a PDB file (residues in file order, first
+        model only), or one value per line in a text file."""
+        if not os.path.exists(fileName):
+            self.logger.error(f"[Calvados] pLDDT file not found (selected: {fileName})")
+            raise Exception("[Calvados] File not found")
+        if fileName.lower().endswith(".pdb"):
+            values, keys = [], []
+            with open(fileName) as f:
+                for line in f:
+                    if line.startswith("ENDMDL"):
+                        break
+                    if line.startswith("ATOM") or line.startswith("HETATM"):
+                        key = (line[21], line[22:27])                    # chain, residue number + insertion code
+                        if not keys or keys[-1] != key:
+                            keys.append(key); values.append([])
+                        values[-1].append(float(line[60:66]))
+            return np.array([np.mean(v) for v in values])
+        return np.atleast_1d(np.loadtxt(fileName)).astype(float)
+
+    def __readPae(self, fileName):
+        """PAE matrix (A) from an AlphaFold JSON file (EBI: [{"predicted_aligned_error": ...}],
+        ColabFold: {"predicted_aligned_error": ...} or {"pae": ...})."""
+        import json
+        if not os.path.exists(fileName):
+            self.logger.error(f"[Calvados] PAE file not found (selected: {fileName})")
+            raise Exception("[Calvados] File not found")
+        with open(fileName) as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            data = data[0]
+        for key in ("predicted_aligned_error", "pae"):
+            if key in data:
+                return np.array(data[key], dtype=float)
+        self.logger.error(f"[Calvados] No PAE matrix in {fileName}")
+        raise Exception("[Calvados] Wrong PAE file")
 
     def processSelection(self,**params):
 
