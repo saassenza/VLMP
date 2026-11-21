@@ -88,12 +88,22 @@ Single chain, box (N-1)·0.38+4 nm, Langevin 10 fs, friction 0.01 ps⁻¹, 20 ns
     <calvados-env>/python -I calvados_rg.py <protein> <version> --out ref     # reference, one run (CPU)
     PYTHONPATH=<VLMP repo> python make_vlmp_rg.py --out uammd_rg            # UAMMD-structured inputs (30 sets)
     # run every simulation set: (cd uammd_rg/simulationSets/simulationSet_k && UAMMDlauncher simulationSet_k.json)
-    python analyse_rg.py --ref ref --uammd uammd_rg --out rg_results.md
+    python analyse_rg.py --ref ref --uammd uammd_rg --out rg_results.md          # --uammd optional
+    python -I published_rg.py --dl <download dir>                                 # remakes published_rg.csv
 
 Compared: mass-weighted Rg (definition of the CALVADOS papers; UAMMD from the trajectory every 100 ps) and
 unweighted Rg (UAMMD GyrationRadius every 10 ps); error bars from block averaging; z-scores UAMMD vs
 CALVADOS (agreement: mean ≈ 0, rms ≈ 1).
 
+Second reference: the CALVADOS authors' own simulations (`rg/published_rg.csv`, mean and block-averaged error
+recomputed from their Rg time series by `published_rg.py`; same Rg definition): C1 and C2 from Tesei &
+Lindorff-Larsen 2022 (HOOMD-blue; github.com/KULL-Centre/papers, data CC-BY-4.0), C2 and C3 from Cao et al.
+2024 (OpenMM; github.com/KULL-Centre/_2024_Cao_CALVADOSCOM, MIT). Not available: A1 LCD* (A1S50) for C1 and
+C3; the 2024 Tau35 runs are at 293.2 K instead of 298 K (shown, not counted). The two independent C2 sets
+agree with each other within about one standard error per protein, so this is the agreement to expect.
+`analyse_rg.py` compares both our reference runs and UAMMD with them.
+
 ### 2026-11-21 — set-up (VLMP develop 1ac7ded)
 Reference runs (official package, CPU) started; UAMMD-structured runs to be done on GPU. Results will be
-added here.
+added here. Partial check of the reference runs after 120-230 ns of the 10 runs started first:
+11 comparisons with the published simulations, mean z -0.62, rms z 1.01, max |z| 1.9.
