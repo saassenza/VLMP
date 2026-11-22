@@ -107,6 +107,20 @@ Batched sets contain only simulations with the same temperature, salt, pH and CA
 mixed per-type tables incorrectly and duplicates the pH-dependent HIS type, see `make_vlmp_rg.py`); every batch
 was checked identical to its stand-alone input, type table included (30 simulations, 420 checks).
 
+### 2026-11-22 — final results: UAMMD-structured reproduces CALVADOS 1, 2, 3
+All 30 reference runs (official package, 1 µs each) and all 30 UAMMD runs (Hst5 = rerun with 150 Å box) complete.
+Full tables: `rg/rg_results_2026-11-22.md`.
+- UAMMD vs official package, mass-weighted Rg: 30 comparisons, mean z +0.17, rms z 0.88, max |z| 1.9
+  (with the unweighted Rg: 60 comparisons, mean +0.17, rms 0.88, max 1.9).
+- UAMMD vs the authors' published simulations: 36 comparisons, mean z -0.17, rms z 0.92, max |z| 2.6
+  (α-synuclein C3 vs Cao 2024); our reference vs published: mean z -0.26, rms z 0.94, max |z| 2.1.
+- Per protein, z of the three versions combined (sum/√3): all within ±2.3; largest α-synuclein -2.25 (UAMMD
+  slightly smaller in all versions, ≈1% ) and tau K25 +2.08 (slightly larger). With 10 proteins, values of this
+  size are expected by chance; not significant.
+- Per GPU node (RTX 3090, A40, V100; node-27 included): rms z 0.54-1.45, no node-dependent deviation.
+Conclusion: within statistical error (≈0.3-1% of Rg) the VLMP Calvados model run with UAMMD-structured gives the
+same radii of gyration as the reference implementation and the published simulations, for all three versions.
+
 ### 2026-11-21 — UAMMD runs (Rocinante), Hst5 box too small → VLMP box check
 All 27 batched sets (VLMP develop 1ac7ded inputs, UAMMD-structured 13e1879) finished on Rocinante (RTX 3090,
 A40, V100; 3400-11700 steps/s). UAMMD vs published simulations, all proteins except Hst5: 32 comparisons,
@@ -122,6 +136,5 @@ the new code: all passed, inputs byte-identical to before; regenerated Rg inputs
 Final table after the Hst5 rerun and the remaining reference runs.
 
 ### 2026-11-21 — set-up (VLMP develop 1ac7ded)
-Reference runs (official package, CPU) started; UAMMD-structured runs to be done on GPU. Results will be
-added here. Partial check of the reference runs after 120-230 ns of the 10 runs started first:
+Reference runs (official package, CPU) started; UAMMD-structured runs to be done on GPU (results: 2026-11-22). Partial check of the reference runs after 120-230 ns of the 10 runs started first:
 11 comparisons with the published simulations, mean z -0.62, rms z 1.01, max |z| 1.9.
