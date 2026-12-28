@@ -522,7 +522,7 @@ class VLMP:
                 self.logger.debug(f"[VLMP] Component \"{componentName}\" merged")
             #Simulation creation finished
 
-            #UAMMD cell list: at least 3 cells per dimension (otherwise pairs are silently counted twice)
+            #Box at least twice the largest cutoff (and warning if it needs a recent UAMMD-structured)
             checkCellListBox(sim, simulationName)
 
             ###############################################
