@@ -33,11 +33,16 @@ class MADna(modelBase):
       computed. Non bonded interactions (WCA and Debye-Hückel) are using bonds. This means
       that the neighbor list is not used and the interactions pairs are precomputed. Thus, this approach
       is valid when beads far away in the sequence are kept separated during the simulation.
-      For example, when pulling a DNA strand.
+      For example, when pulling a DNA strand. In this variant there is NO excluded volume (WCA), and the phosphates
+      interact only if they are closer along the sequence than the electrostatic cutoff (divided by 3.4 A, times fastFactor).
       <p>
       The model reads its core parameters from a JSON file, which can be specified using
       the inputModelData parameter. This allows for easy modification and extension of the
       model's base parameters.
+      <p>
+      Electrostatics (Debye-Hückel) acts between all the pairs of phosphates, as in the reference LAMMPS implementation. The pairs
+      within three bonds (consecutive phosphates of a strand), which are not in the neighbour list, are added as bonds
+      (force field entry 'bonds_DH'). Until 2026-12-28 these pairs were missing: 'legacy' gives that model.
       <p>
       For more details on the underlying force field, see [Assenza2022]_.",
      "parameters":{
@@ -53,7 +58,10 @@ class MADna(modelBase):
         "variant":{"description":"Variant of the model to use. 'fast' option available for improved computational speed.",
                    "type":"str",
                    "options":["fast"],
-                   "default":null}
+                   "default":null},
+        "legacy":{"description":"True: the model as it was before 2026-12-28, without electrostatics between consecutive phosphates of a strand (to continue old projects). No effect on the variant 'fast', which always had it.",
+                  "type":"bool",
+                  "default":false}
      },
      "example":"
          {
@@ -78,7 +86,8 @@ class MADna(modelBase):
                            "inputModelData",
                            "ionicStrength",
                            "debyeFactor",
-                           "variant"}
+                           "variant",
+                           "legacy"}
     requiredParameters  = {"sequence"}
     definedSelections   = {"type","strand","basePairIndex","basePairType","particleId"}
 
@@ -212,6 +221,8 @@ class MADna(modelBase):
 
         self.debyeFactor = params.get("debyeFactor",4.0)
 
+        self.legacy = bool(params.get("legacy",False))
+
         self.variantName, self.variantParams = getSubParameters("variant",params)
         if   self.variantName is None:
             pass
@@ -230,7 +241,7 @@ class MADna(modelBase):
                     self.logger.error(f"[MADna] Variant parameter {key} is required for variant {self.variantName}")
                     raise Exception("Not correct variant parameter")
 
-            self.fastFactor  = params.get("fastFactor",1)
+            self.fastFactor  = self.variantParams.get("fastFactor",1)
         else:
             self.logger.error(f"[MADna] Variant {self.variantName} is not available")
             raise Exception("Variant not available")
@@ -878,6 +889,23 @@ class MADna(modelBase):
                                           "debyeLength":self.debyeLength,
                                           "dielectricConstant":self.dielectricConstant,
                                           "condition":"nonExcluded"}
+
+        #DH between the charged pairs excluded from the neighbour list (consecutive phosphates of a strand)
+        if not self.legacy:
+            charge = [self.model["TYPES"][self.structure[i]["type"]]["charge"] for i in range(self.nAtoms)]
+            forceField["bonds_DH"] = {}
+            forceField["bonds_DH"]["type"]       = ["Bond2", "DebyeHuckel"]
+            forceField["bonds_DH"]["parameters"] = {}
+            forceField["bonds_DH"]["labels"]     = ["id_i", "id_j", "chgProduct", "dielectricConstant", "debyeLength", "cutOff"]
+            forceField["bonds_DH"]["data"]       = []
+
+            for i in range(self.nAtoms):
+                for j in self.exclusions[i]:
+                    if i < j and charge[i]*charge[j] != 0.0:
+                        forceField["bonds_DH"]["data"].append([i,j,charge[i]*charge[j],self.dielectricConstant,
+                                                               self.debyeLength,self.debyeFactor*self.debyeLength])
+            if not forceField["bonds_DH"]["data"]: #Very short sequences
+                del forceField["bonds_DH"]
 
         #BONDS
         BONDS_name = 'bonds'
