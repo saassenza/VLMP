@@ -89,12 +89,7 @@ for v,m,i in toCheck:
                                                ]
                            })
 
-    if "fixed" in v:
-
-        simulationPool[-1]["integrators"][0]["type"] = "EulerMaruyamaRigidBody"
-
-    else:
-        simulationPool[-1]["integrators"][0]["type"] = "EulerMaruyamaRigidBodyPatchesState"
+    simulationPool[-1]["integrators"][0]["type"] = "EulerMaruyamaRigidBody"
 
     if "dynamic" in v or m == "surface":
         simulationPool[-1]["simulationSteps"].append(
