@@ -59,7 +59,7 @@ class MADna(modelBase):
                    "type":"str",
                    "options":["fast"],
                    "default":null},
-        "legacy":{"description":"True: the model as it was before 2026-12-28, without electrostatics between consecutive phosphates of a strand (to continue old projects). No effect on the variant 'fast', which always had it.",
+        "legacy":{"description":"True: the model as it was before 2026-12-28, without electrostatics between consecutive phosphates of a strand (to continue old projects). It cannot be in the same simulation set as the new model (different force field entries). No effect on the variant 'fast', which always had it.",
                   "type":"bool",
                   "default":false}
      },
