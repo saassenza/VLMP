@@ -25,6 +25,7 @@ import VLMP.components.simulationSteps as _simulationSteps
 from pyUAMMD.utils.merging.merging import mergeSimulationsSet
 from VLMP.utils.state import harmonizeTypeProperties
 from VLMP.utils.neighbourList import checkCellListBox
+from VLMP.utils.modelReuse import modelReuse
 
 import importlib
 import inspect
@@ -277,7 +278,12 @@ class VLMP:
 
                     try:
 
-                        initComp = eval(f"_{sectionNamePlural}.{typ}")(**args, **param)
+                        build = lambda: eval(f"_{sectionNamePlural}.{typ}")(**args, **param)
+
+                        if sectionName == "models" and self.modelReuse is not None:
+                            initComp = self.modelReuse.get(simulationInfo,typ,param,build,name,units,types,ensemble)
+                        else:
+                            initComp = build()
 
                         if addToSimulationBuffer:
                             simulationBuffer[f"{sectionNamePlural}_{name}"] = initComp
@@ -331,9 +337,15 @@ class VLMP:
 
         self.__setUpAdditionalComponents(additionalComponets)
 
-    def loadSimulationPool(self,simulationPool:list):
+    def loadSimulationPool(self,simulationPool:list,reuseModels:bool = True):
 
         self.simulationsInfo = {}
+
+        #Models repeated in the pool are built only once (only the models that allow it, see VLMP/utils/modelReuse.py).
+        #The result is the same with reuseModels = False, but slower.
+        self.modelReuse = None
+        if reuseModels:
+            self.modelReuse = modelReuse(simulationPool,lambda typ: getattr(_models,str(typ),None))
 
         for simulationInfo in simulationPool:
 
@@ -534,6 +546,7 @@ class VLMP:
         ###############################################
 
         #At this point simulation pool is processed
+        self.modelReuse = None
 
         #Create default simulation set, all simulations in one set
         self.simulationSets = [list(self.simulations.keys())]

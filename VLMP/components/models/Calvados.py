@@ -108,6 +108,8 @@ class Calvados(modelBase):
                                cutOffFactorLJ is given)
     """
 
+    reusable = True   # the same parameters always give the same model (see VLMP/utils/modelReuse.py)
+
     def __init__(self,name,**params):
         super().__init__(_type = self.__class__.__name__,
                          _name= name,

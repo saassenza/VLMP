@@ -72,6 +72,8 @@ class MADna(modelBase):
     }
     """
 
+    reusable = True   # the same parameters always give the same model (see VLMP/utils/modelReuse.py)
+
     availableParameters = {"sequence",
                            "inputModelData",
                            "ionicStrength",
