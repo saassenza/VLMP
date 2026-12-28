@@ -92,6 +92,21 @@ This parameter dictionary configures all aspects of the AFM simulations, includi
     We can define parallel simulation in both sections `AFM` and `simulation`. In this case,
     the number of simulations will be the product of the number of simulations in each section.
 
+The tip is a sphere by default. It can also be a cone, opening upwards, that ends in that sphere:
+
+.. code-block:: python
+
+   "AFM": {
+       "K": 1.0,
+       "Kxy": 0.5,
+       "tipShape": "sphericallyBluntedConic",
+       "tipAngle": 0.2618, # Half-angle of the cone, in radians
+       ...
+   }
+
+``tipShape`` is the same for all the samples, ``tipAngle`` can be a list. The cone has no upper end,
+so the box has to be large enough in z.
+
 Running the Simulations
 -----------------------
 
@@ -162,7 +177,7 @@ Advanced Usage
 
 For more complex scenarios, you can:
 
-- Use different models for your samples (e.g., SOP, SBCG, or custom models).
+- Use different models for your samples (e.g., SOP, AdaptiveCG, or custom models).
 - Implement custom analysis routines by extending the `AnalysisAFM` class.
 - Integrate with other VLMP components for more sophisticated simulations.
 
