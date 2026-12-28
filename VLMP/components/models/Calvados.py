@@ -11,6 +11,9 @@ from VLMP.components.models import modelBase
 from pyGrained.utils.data import getData
 import re
 
+# pH used when it is not given, and for the charges written in the types (see "Set up types")
+DEFAULT_PH = 7.4
+
 class Calvados(modelBase):
     """
     Component name: Calvados
@@ -74,7 +77,8 @@ class Calvados(modelBase):
       sequence (required)      one-letter sequence of all beads; 'Z' = neutral, non-sticky bead
       version                  1, 2 or 3 (default 3)
       ionicStrength            mM (default 150)
-      pH                       (default 7.4)
+      pH                       (default 7.4). Simulations with different pH can be in the same simulation set
+                               (not with legacy)
       coordinates_file         reference coordinates (one bead per line, x y z)
       bonds_file               chain connectivity: lines "i-j" (range: i..j bonded consecutively)
                                or "i j" (single bond); 0-based. Default: one chain
@@ -222,7 +226,7 @@ class Calvados(modelBase):
 
         sequence = params["sequence"]
         ionicStrength = params.get("ionicStrength", 150.0)
-        pH = params.get("pH", 7.4)
+        pH = params.get("pH", DEFAULT_PH)
         version = params.get("version", 3)
         coordinates_file = params.get("coordinates_file", None)
         bonds_file = params.get("bonds_file", None)
@@ -547,12 +551,27 @@ class Calvados(modelBase):
 
         ############################################################
 
+        # Charges of the residues at the pH of this model (Protein_DNA reads them here, not from the types)
+        self.residueCharges = {nm:float(charges[nm]) for nm in names}
+
+        # Charge of the types. In the exact model the simulation uses the charge of each particle (written in the
+        # state below), not that of its type. The charges that depend on the pH are therefore written in the types
+        # at the default pH, whatever the pH of the model: the types are then the same at any pH, and simulations
+        # with different pH can be in the same simulation set. In the legacy model the types are the only place
+        # with the charges, so they have the pH of the model.
+        typeCharges = dict(charges)
+        if not legacy:
+            typeCharges["HIS"] = 1./(1+np.power(10, DEFAULT_PH-6.0))
+            for p in PHOSPHO:
+                if p in names:
+                    typeCharges[p] = -1.0 - 1.0/(1.0 + np.power(10, PHOSPHO[p]["pKa"] - DEFAULT_PH))
+
         types = self.getTypes()
         for nm in names:
             types.addType(name = nm,
                           mass = masses[nm],
                           radius = radii[nm],
-                          charge = charges[nm])
+                          charge = typeCharges[nm])
 
         ############################################################
 

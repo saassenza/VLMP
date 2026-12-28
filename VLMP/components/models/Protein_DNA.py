@@ -102,7 +102,8 @@ class Protein_DNA(modelBase):
         proteinModule = importlib.import_module('VLMP.components.models.' + self.proteinModel) # import dynamically the library
         #proteinModule = importlib.import_module('working_VLMP.models.' + self.proteinModel) # import dynamically the library
         func_name = getattr(proteinModule, self.proteinModel)
-        protein = func_name(name = f"PROTEIN", units = self.getUnits(), types = self.getTypes(), ensemble = self.getEnsemble(), **self.proteinParameters).getSimulation()
+        proteinObject = func_name(name = f"PROTEIN", units = self.getUnits(), types = self.getTypes(), ensemble = self.getEnsemble(), **self.proteinParameters)
+        protein = proteinObject.getSimulation()
         dnaModule = importlib.import_module('VLMP.components.models.' + self.dnaModel) # import dynamically the library
         func_name = getattr(dnaModule, self.dnaModel)
         dna = func_name(name = f"DNA", units = self.getUnits(), types = self.getTypes(), ensemble = self.getEnsemble(), **self.dnaParameters).getSimulation()
@@ -191,6 +192,9 @@ class Protein_DNA(modelBase):
         sim["topology"]["forceField"]["inter_WCA_DH"]["labels"] = ["name_i","name_j","epsilon","sigma","chargeProduct"]
         eps_WCA = 1.0
         tipi = copy.deepcopy(self.getTypes().getTypes())
+        # Calvados: the charges at the pH of the model are not in the types (see Calvados.py)
+        for t,charge in getattr(proteinObject,"residueCharges",{}).items():
+            tipi[t]['charge'] = charge
         tipi['P']['charge'] = -1.0 ## charge of phosphate for interaction with protein is -1.0
         sim["topology"]["forceField"]["inter_WCA_DH"]["data"] = []
         for t1 in tipi:
