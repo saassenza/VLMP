@@ -1,4 +1,6 @@
 import logging
+import math
+import itertools
 
 from MDAnalysis.lib.pkdtree import PeriodicKDTree
 
@@ -73,3 +75,31 @@ def distributeRandomlyGeneratorChecker(box,posSets,radSets,newPosGenerator,dista
 
     return newPositions.copy()
 
+class pointsGrid:
+    """
+    Points added one by one, with a fast check of whether a new point is farther than minDst from all of them.
+    Only the points in the neighbouring cells (of side minDst) are checked, so the cost of a check does not
+    depend on the number of points. Not periodic.
+    """
+
+    def __init__(self,minDst):
+        self.minDst   = minDst
+        self.cellSize = minDst*(1.0+1e-9) if minDst > 0.0 else 1.0
+        self.cells    = {}
+
+    def __cell(self,p):
+        return tuple(math.floor(c/self.cellSize) for c in p)
+
+    def add(self,p):
+        p = tuple(float(c) for c in p)
+        self.cells.setdefault(self.__cell(p),[]).append(p)
+
+    def isFree(self,p):
+        """ True if the distance from p to every point is larger than minDst """
+        x,y,z    = (float(c) for c in p)
+        cx,cy,cz = self.__cell((x,y,z))
+        for i,j,k in itertools.product((-1,0,1),repeat=3):
+            for px,py,pz in self.cells.get((cx+i,cy+j,cz+k),()):
+                if math.sqrt((px-x)**2+(py-y)**2+(pz-z)**2) <= self.minDst:
+                    return False
+        return True

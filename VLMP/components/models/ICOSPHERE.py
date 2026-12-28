@@ -154,11 +154,15 @@ class ICOSPHERE(modelBase):
             dihedrals = []
 
             # List all pairs of faces that share an edge
+            edge2faces = {}
+            for i,face in enumerate(faces):
+                a,b,c = sorted(int(v) for v in face)
+                for edge in [(a,b),(a,c),(b,c)]:
+                    edge2faces.setdefault(edge,[]).append(i)
+
             facesPairs = set()
-            for i in range(len(faces)):
-                for j in range(i+1,len(faces)):
-                    if len(set(faces[i]).intersection(set(faces[j]))) == 2:
-                        facesPairs.add((i,j))
+            for pair in sorted(tuple(f) for f in edge2faces.values() if len(f) == 2):
+                facesPairs.add(pair)
 
             for facePair in facesPairs:
                 face1 = faces[facePair[0]]

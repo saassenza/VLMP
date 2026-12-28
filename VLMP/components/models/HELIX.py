@@ -5,7 +5,7 @@ import logging
 
 from . import modelBase
 from ...utils.geometry import getEx
-from ...utils.geometry import boxChecker,platesChecker
+from ...utils.geometry import boxChecker,platesChecker,pointsGrid
 
 from ...utils.input import getSubParameters
 
@@ -14,7 +14,6 @@ from ...utils.geometry.objects.helix import computeHelixMatrix, generateHelix, c
 import random
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 from pyquaternion import Quaternion
 
@@ -134,6 +133,8 @@ class HELIX(modelBase):
 
         boxX,boxY,boxZ = [b/2.0 for b in self.box]
 
+        grid = pointsGrid(1.5*(2.0*self.monomerRadius)) #Minimum distance between monomers
+
         n=1
         while(n<=self.nMonomers):
             self.logger.debug(f"[HELIX] Trying to add monomer {n}")
@@ -148,12 +149,8 @@ class HELIX(modelBase):
             if not self.checker.check([x,y,z]):
                 continue
 
-            if monomersPositions:
-                minDst,minDstIndex = cKDTree(monomersPositions).query(currentMonomerPosition, 1)
-            else:
-                minDst = np.inf
-
-            if minDst > 1.5*(2.0*self.monomerRadius):
+            if grid.isFree(currentMonomerPosition):
+                grid.add(currentMonomerPosition)
                 monomersPositions.append(currentMonomerPosition)
                 q=Quaternion.random()
                 q0,q1,q2,q3 = q

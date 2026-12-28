@@ -2,7 +2,6 @@ from VLMP.components.models import modelBase
 from .SIMULATION import SIMULATION
 
 import json
-import copy
 
 class FILE(modelBase):
     """
@@ -64,7 +63,7 @@ class FILE(modelBase):
             simulation = json.load(file)
 
         # Sub inputFilePath by inputSimulation in parameters
-        params["inputSimulation"] = copy.deepcopy(simulation)
+        params["inputSimulation"] = simulation #SIMULATION copies what it uses
         del params["inputFilePath"]
 
         self.SIM = SIMULATION(name+"_SIM",**params)

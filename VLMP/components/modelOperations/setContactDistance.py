@@ -95,11 +95,13 @@ class setContactDistance(modelOperationBase):
             centersVec = -centersVec
         centersVec = centersVec/np.linalg.norm(centersVec)
 
+        referenceTree = cKDTree(referencePos) #The reference does not move
+
         stepSize = res
         prevDist = None
         while True:
 
-            minDst,minDstIndex = cKDTree(referencePos).query(mobilePos, 1)
+            minDst,minDstIndex = referenceTree.query(mobilePos, 1)
 
             ############################################################
 
@@ -129,13 +131,11 @@ class setContactDistance(modelOperationBase):
                     stepSize = stepSize/2
 
             if (currentDst < dst):
-                for i in range(mobilePos.shape[0]):
-                    mobilePos[i] = mobilePos[i] + centersVec * stepSize
+                mobilePos = mobilePos + centersVec * stepSize
                 prevDist = currentDst
 
             if (currentDst > dst):
-                for i in range(mobilePos.shape[0]):
-                    mobilePos[i] = mobilePos[i] - centersVec * stepSize
+                mobilePos = mobilePos - centersVec * stepSize
                 prevDist = currentDst
 
         newPos = []

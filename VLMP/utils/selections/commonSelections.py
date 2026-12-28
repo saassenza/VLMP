@@ -52,6 +52,7 @@ def modelStructureSelection(model, selectionType, selectionOptions, applyOffset=
         else: # selectionType == "type"
             selectionOptions = selectionOptions.split()
             selectionOptions = [x.strip() for x in selectionOptions]
+        selectionOptions = set(selectionOptions)
 
         for i in range(len(structure["data"])):
             if structure["data"][i][strLabelIndex] in selectionOptions:

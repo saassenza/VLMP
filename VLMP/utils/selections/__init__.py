@@ -320,11 +320,13 @@ def splitStateAccordingStructure(state,structure):
     # [A,A,A,...,B,B,B,...,C,C,C,...,...]
     # Each letter represents a different structure
     # Check structure is correct
-    appearedStructures = []
+    appearedStructures = set()
+    lastStructure      = None
     for s in structure:
         if s not in appearedStructures:
-            appearedStructures.append(s)
-        elif s != appearedStructures[-1]:
+            appearedStructures.add(s)
+            lastStructure = s
+        elif s != lastStructure:
             logger.error("[splitStateAccordingStructure] Structure is not correct")
             raise Exception("Structure is not correct")
         else:

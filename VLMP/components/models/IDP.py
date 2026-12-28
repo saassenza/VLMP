@@ -188,10 +188,9 @@ class IDP(modelBase):
 
         exclusions = {}
         for i in range(len(sequence)):
-            for j in range(i+1,len(sequence)):
-                if np.abs(i-j) <= EXCLUSION_DST:
-                    exclusions.setdefault(i,[]).append(j)
-                    exclusions.setdefault(j,[]).append(i)
+            for j in range(i+1,min(i+EXCLUSION_DST+1,len(sequence))):
+                exclusions.setdefault(i,[]).append(j)
+                exclusions.setdefault(j,[]).append(i)
 
         for exc in exclusions:
             exclusions[exc] = sorted(list(set(exclusions[exc])))

@@ -1,7 +1,8 @@
 from VLMP.components.models import modelBase
 
+import itertools
 import numpy as np
-from scipy.spatial import cKDTree
+from VLMP.utils.geometry import pointsGrid
 
 from icosphere import icosphere
 
@@ -216,27 +217,19 @@ class SPHEREMULTIBLOB(modelBase):
 
         return pos, edgeLength
 
-    def __applyPBC(self, positions, box_size):
+    def __isFree(self, grid, center, X, Y, Z):
         """
-        Create periodic images of the system.
-
-        Parameters:
-        positions (np.ndarray): Array of positions of shape (N, D) where N is the number of points and D is the dimensionality.
-        box_size (float): The size of the periodic box.
-
-        Returns:
-        np.ndarray: Array of replicated positions considering periodic boundary conditions.
+        Check that center does not overlap with the spheres in grid nor with their periodic images
+        (the closest 26). The period is 2*X in the three directions.
         """
-        shifts = np.array([-1, 0, 1])
-        offsets = np.array(np.meshgrid(shifts, shifts, shifts)).T.reshape(-1, 3)
+        limits = [X,Y,Z] #Spheres are in [-X,X], [-Y,Y], [-Z,Z]
+        images = []
+        for c,limit in zip(center,limits):
+            images.append([c-shift*2*X for shift in (0,-1,1) if abs(c-shift*2*X) <= limit+1.001*grid.minDst])
 
-        replicated_positions = []
-        for offset in offsets:
-            replicated_positions.append(positions + offset * box_size)
+        return all(grid.isFree(image) for image in itertools.product(*images))
 
-        return np.vstack(replicated_positions)
-
-    def __computeNewPosition(self, sphPositions,X,Y,Z, radius,
+    def __computeNewPosition(self, grid,X,Y,Z, radius,
                              heightMean, heightStd, heightReference,
                              ntries):
 
@@ -255,14 +248,7 @@ class SPHEREMULTIBLOB(modelBase):
             y = np.random.uniform(-Y,Y)
             center = [x,y,height]
 
-            if len(sphPositions)>0:
-                sphPositionsPBC = self.__applyPBC(sphPositions, 2*X)
-                tree = cKDTree(sphPositionsPBC)
-                minDst, minDstIndex = tree.query(center, k=1)
-            else:
-                minDst = np.inf
-
-            if minDst > 2.0*radius*1.05:
+            if self.__isFree(grid,center,X,Y,Z):
                 newPosition = center
                 break
             count+=1
@@ -325,18 +311,21 @@ class SPHEREMULTIBLOB(modelBase):
         ############################################################
 
         sphPositions = []
+        grid         = pointsGrid(2.0*radiusOfSphere*1.05) #Minimum distance between the centers of the spheres
         i            = 0
         tries        = 0
         while i < numberOfSpheres:
-            newPosition = self.__computeNewPosition(sphPositions,X,Y,Z, radiusOfSphere,
+            newPosition = self.__computeNewPosition(grid,X,Y,Z, radiusOfSphere,
                                                     heightMean, heightStd, heightReference,
                                                     self.maxTries*100*(i+1))
 
             if len(newPosition)>0:
                 sphPositions.append(newPosition)
+                grid.add(newPosition)
                 i+=1
             else:
                 sphPositions = []
+                grid         = pointsGrid(2.0*radiusOfSphere*1.05)
                 i            = 0
                 tries       += 1
 
@@ -353,9 +342,9 @@ class SPHEREMULTIBLOB(modelBase):
         idCounter = 0
         sph2ids = []
         sph2pos = []
+        spherePos, edgeLength = self.__sphere(radiusOfSphere) #The same for all the spheres
         for center in sphPositions:
-            pos, edgeLength = self.__sphere(radiusOfSphere)
-            pos += center
+            pos = spherePos + center
             ids = []
             for p in pos:
                 state["data"].append([idCounter,list(p)])
@@ -394,16 +383,20 @@ class SPHEREMULTIBLOB(modelBase):
         forceField["BondPair"]["data"] = []
 
         bonds = []
+        #Pairs that can be bonded, from the positions of one sphere (with a tolerance, the exact check is done below)
+        r     = spherePos[:self.sphN]
+        dst   = np.sqrt(np.sum((r[:,np.newaxis,:]-r[np.newaxis,:,:])**2,axis=2))
+        pairs = np.argwhere(np.triu(dst < 1.75 * edgeLength * 1.001, k=1)).tolist()
+
         for i in range(numberOfSpheres):
-            for n in range(self.sphN):
-                for m in range(n + 1, self.sphN):
-                    pn = sph2pos[i][n]
-                    pm = sph2pos[i][m]
+            for n,m in pairs:
+                pn = sph2pos[i][n]
+                pm = sph2pos[i][m]
 
-                    dst = np.linalg.norm(pn - pm)
+                dst = np.linalg.norm(pn - pm)
 
-                    if dst < 1.75 * edgeLength:
-                        bonds.append([sph2ids[i][n], sph2ids[i][m], K, dst])
+                if dst < 1.75 * edgeLength:
+                    bonds.append([sph2ids[i][n], sph2ids[i][m], K, dst])
 
         for i,j,k,r0 in bonds:
             forceField["BondPair"]["data"].append([i,j,k,r0])
