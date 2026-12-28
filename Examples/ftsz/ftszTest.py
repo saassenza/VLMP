@@ -29,10 +29,10 @@ N["random"] = 1000
 
 particleDiameter = 1.0
 
-variants = {"fixedCosine":     {"E":100,"Kb":1000.0,"theta_start":0.0,"theta_end":3.1415,"phi_start":0.0,"phi_end":1.5707},
-            "fixedExponential":{"E":100,"Kb":1000.0,"Ka":1.0,"Kd":1.0},
-            "dynamicCosine":{"energyThreshold":0.0,"Eb":25,"r_start":0.0,"rc":0.25,"theta_start":0.0,"theta_end":3.1415,"phi_start":0.0,"phi_end":1.5707},
-            "dynamicExponential":{"energyThreshold":0.0,"Eb":30,"rc":0.25,"Kb":1.0,"Ka":1.0,"Kd":1.0}}
+# fixed:   permanent bonds between consecutive monomers. Kb: distance (harmonic), Kw: relative orientation
+# dynamic: bonds that form and break. E: energy, rc: range, Kb and Kw: distance and orientation dependence
+variants = {"fixed":  {"Kb":1000.0,"Kw":100.0},
+            "dynamic":{"energyThreshold":0.0,"E":25.0,"Kb":10.0,"Kw":1.0,"rc":0.25}}
 
 #mode = "surface"
 
@@ -45,22 +45,14 @@ modes = {"bulk":{},
                     "El":5,"Sl":0.1}}
 
 # variant, mode, init
-toCheck = [("fixedCosine","bulk","helix"),
-           ("fixedExponential","bulk","helix"),
-           ("fixedCosine","surface","helix"),
-           ("fixedExponential","surface","helix"),
-           ("fixedCosine","bulk","line"),
-           ("fixedExponential","bulk","line"),
-           ("dynamicCosine","bulk","helix"),
-           ("dynamicExponential","bulk","helix"),
-           ("dynamicCosine","bulk","line"),
-           ("dynamicExponential","bulk","line"),
-           ("dynamicCosine","bulk","random"),
-           ("dynamicExponential","bulk","random"),
-           ("dynamicCosine","surface","random"),
-           ("dynamicExponential","surface","random"),
-           ("dynamicCosine","surface","helix"),
-           ("dynamicExponential","surface","helix")]
+toCheck = [("fixed","bulk","helix"),
+           ("fixed","surface","helix"),
+           ("fixed","bulk","line"),
+           ("dynamic","bulk","helix"),
+           ("dynamic","bulk","line"),
+           ("dynamic","bulk","random"),
+           ("dynamic","surface","random"),
+           ("dynamic","surface","helix")]
 
 for v,m,i in toCheck:
 

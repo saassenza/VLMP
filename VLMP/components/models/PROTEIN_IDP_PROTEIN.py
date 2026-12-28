@@ -15,8 +15,8 @@ from ..types import basic
 
 from . import modelBase
 
-from . import IDP # intrinsic disorder protein model
-from . import ENM # protein model
+from .IDP import IDP # intrinsic disorder protein model
+from .ENM import ENM # protein model
 
 import pyUAMMD
 
@@ -38,7 +38,7 @@ class PROTEIN_IDP_PROTEIN(modelBase):
 
         typesPDB = basic(name="PDB_types",units= self.getUnits())
 
-        prot = ENM.ENM(name = name + "_PRTN",
+        prot = ENM(name = name + "_PRTN",
                        units = self.getUnits(),
                        types = typesPDB,
                        ensemble = self.getEnsemble(),

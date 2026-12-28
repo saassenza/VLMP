@@ -55,7 +55,7 @@ class SPHEREMULTIBLOB(modelBase):
                            "default":1},
         "particlesPerSphere":{"description":"Number of particles per sphere.",
                               "type":"int",
-                              "default":31},
+                              "default":30},
         "radiusOfSphere":{"description":"Radius of the overall spherical structure.",
                           "type":"float",
                           "default":1.0},
@@ -220,12 +220,12 @@ class SPHEREMULTIBLOB(modelBase):
     def __isFree(self, grid, center, X, Y, Z):
         """
         Check that center does not overlap with the spheres in grid nor with their periodic images
-        (the closest 26). The period is 2*X in the three directions.
+        (the closest 26).
         """
         limits = [X,Y,Z] #Spheres are in [-X,X], [-Y,Y], [-Z,Z]
         images = []
         for c,limit in zip(center,limits):
-            images.append([c-shift*2*X for shift in (0,-1,1) if abs(c-shift*2*X) <= limit+1.001*grid.minDst])
+            images.append([c-shift*2*limit for shift in (0,-1,1) if abs(c-shift*2*limit) <= limit+1.001*grid.minDst])
 
         return all(grid.isFree(image) for image in itertools.product(*images))
 
@@ -236,6 +236,7 @@ class SPHEREMULTIBLOB(modelBase):
         newPosition = []
         count = 0
         while count<ntries:
+            count+=1
             if heightStd > 0.0:
                 height = np.random.normal(heightMean,heightStd)
             else:
@@ -251,7 +252,6 @@ class SPHEREMULTIBLOB(modelBase):
             if self.__isFree(grid,center,X,Y,Z):
                 newPosition = center
                 break
-            count+=1
 
         return newPosition
 
@@ -272,7 +272,7 @@ class SPHEREMULTIBLOB(modelBase):
             self.logger.error("Sphere type not recognized")
             raise Exception("Sphere type not recognized")
 
-        self.sphN        = params.get("particlesPerSphere",31)
+        self.sphN        = params.get("particlesPerSphere",30)
 
         particleName = params.get("particleName","A")
 
@@ -329,9 +329,12 @@ class SPHEREMULTIBLOB(modelBase):
                 i            = 0
                 tries       += 1
 
-        if tries >= self.maxTries:
-            print("Unable to find a correct configuration adshfdsoafjidosajfidoajfidosj")
-            raise ValueError("The number of spheres is too high for the box size")
+                self.logger.warning(f"[SPHEREMULTIBLOB] The spheres do not fit, starting again (try {tries} of {self.maxTries})")
+                if tries >= self.maxTries:
+                    self.logger.error(f"[SPHEREMULTIBLOB] Unable to place {numberOfSpheres} spheres of radius {radiusOfSphere} in the box {box} "
+                                      f"without overlaps after {tries} tries (heightMean {heightMean}, heightStd {heightStd}, "
+                                      f"heightReference {heightReference}). Reduce the number of spheres, enlarge the box or increase maxTries")
+                    raise ValueError("Unable to place the spheres in the box")
 
         # Generate spheres
 
@@ -407,7 +410,6 @@ class SPHEREMULTIBLOB(modelBase):
         forceField["BondTether"]["labels"] = ["id_i", "K", "r0", "position"]
         forceField["BondTether"]["data"]   = []
         ############################################################
-        print(Ktethers)
         if Ktethers > 0:
             bondsTethers = []
             for i in range(numberOfSpheres):

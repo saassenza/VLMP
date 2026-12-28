@@ -1,5 +1,11 @@
 import VLMP
 
+import os, tarfile
+
+if not os.path.exists("data/tmv_SOP.json"):
+    with tarfile.open("data.tar.gz") as f:
+        f.extractall()
+
 from VLMP.utils.units import picosecond2KcalMol_A_time
 
 ps2AKMA = picosecond2KcalMol_A_time()
@@ -17,7 +23,7 @@ for i in range(copies):
                            "integrators":[{"type":"BBK","parameters":{"timeStep":0.01*ps2AKMA,"frictionConstant":1.0/ps2AKMA,"integrationSteps":2000000}}],
                            "models":[{"name":"sample",
                                       "type":"FILE",
-                                      "parameters":{"inputFilePath":"tmv_SOP.json"}},
+                                      "parameters":{"inputFilePath":"data/tmv_SOP.json"}},
                                      #{"name":"tip",
                                      # "type":"PARTICLE",
                                      # "parameters":{"particleName":"TIP",

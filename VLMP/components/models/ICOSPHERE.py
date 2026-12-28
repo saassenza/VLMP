@@ -1,9 +1,5 @@
 from VLMP.components.models import modelBase
 
-import os
-
-import json
-
 import numpy as np
 import icosphere
 
@@ -89,134 +85,77 @@ class ICOSPHERE(modelBase):
     requiredParameters  = {"particleName"}
     definedSelections   = set()
 
-    def __loadData(self,name):
-
-        try:
-
-            with open(self.modelData,"r") as f:
-                data = json.load(f)
-        except:
-            self.logger.warning("[ICOSPHERE] Error opening model data from {} (loading)".format(self.modelData))
-            return None
-
-        try:
-            d = data[str(self.resolution)][name].copy()
-        except:
-            self.logger.warning("[ICOSPHERE] Error loading {} from model data".format(name))
-            return None
-
-        return d
-
-    def __saveToData(self,d,name):
-
-        try:
-            with open(self.modelData,"r") as f:
-                data = json.load(f)
-        except:
-            self.logger.warning("[ICOSPHERE] Error opening model data from {} (saving)".format(self.modelData))
-            return
-
-        try:
-            if str(self.resolution) not in data:
-                data[str(self.resolution)] = {}
-            data[str(self.resolution)][name] = d.copy()
-
-            with open(self.modelData,"w") as f:
-                json.dump(data,f)
-        except:
-            self.logger.warning("[ICOSPHERE] Error saving model data to {}".format(self.modelData))
-            return
-
-        return
-
     def __generateBonds(self,faces):
 
-        bonds = self.__loadData("bonds")
+        bonds = set()
+        for face in faces:
+            bonds.add(tuple(sorted([int(face[0]),int(face[1])])))
+            bonds.add(tuple(sorted([int(face[1]),int(face[2])])))
+            bonds.add(tuple(sorted([int(face[2]),int(face[0])])))
+        bonds = list(bonds)
 
-        if bonds is None:
-            bonds = set()
-            for face in faces:
-                bonds.add(tuple(sorted([int(face[0]),int(face[1])])))
-                bonds.add(tuple(sorted([int(face[1]),int(face[2])])))
-                bonds.add(tuple(sorted([int(face[2]),int(face[0])])))
-            bonds = list(bonds)
-
-            self.__saveToData(bonds,"bonds")
-
-        return bonds.copy()
+        return bonds
 
     def __generateDihedrals(self,faces):
 
-        dihedrals = self.__loadData("dihedrals")
+        dihedrals = []
 
-        if dihedrals is None:
+        # List all pairs of faces that share an edge
+        edge2faces = {}
+        for i,face in enumerate(faces):
+            a,b,c = sorted(int(v) for v in face)
+            for edge in [(a,b),(a,c),(b,c)]:
+                edge2faces.setdefault(edge,[]).append(i)
 
-            dihedrals = []
+        facesPairs = set()
+        for pair in sorted(tuple(f) for f in edge2faces.values() if len(f) == 2):
+            facesPairs.add(pair)
 
-            # List all pairs of faces that share an edge
-            edge2faces = {}
-            for i,face in enumerate(faces):
-                a,b,c = sorted(int(v) for v in face)
-                for edge in [(a,b),(a,c),(b,c)]:
-                    edge2faces.setdefault(edge,[]).append(i)
+        for facePair in facesPairs:
+            face1 = faces[facePair[0]]
+            face2 = faces[facePair[1]]
 
-            facesPairs = set()
-            for pair in sorted(tuple(f) for f in edge2faces.values() if len(f) == 2):
-                facesPairs.add(pair)
+            common = set(face1).intersection(set(face2))
 
-            for facePair in facesPairs:
-                face1 = faces[facePair[0]]
-                face2 = faces[facePair[1]]
+            if len(common) == 2:
+                face1Id = list(set(face1).difference(common))[0]
+                face2Id = list(set(face2).difference(common))[0]
 
-                common = set(face1).intersection(set(face2))
+                i = int(face1Id)
+                j = int(common.pop())
+                k = int(common.pop())
+                l = int(face2Id)
 
-                if len(common) == 2:
-                    face1Id = list(set(face1).difference(common))[0]
-                    face2Id = list(set(face2).difference(common))[0]
+                dihedrals.append([i,j,k,l])
+            else:
+                self.logger.error("Faces do not share an edge, faces: {} {}".format(face1,face2))
+                raise Exception("Faces do not share an edge")
 
-                    i = int(face1Id)
-                    j = int(common.pop())
-                    k = int(common.pop())
-                    l = int(face2Id)
-
-                    dihedrals.append([i,j,k,l])
-                else:
-                    self.log("Faces do not share an edge, faces: {} {}".format(face1,face2))
-                    raise Exception("Faces do not share an edge")
-
-            self.__saveToData(dihedrals,"dihedrals")
-
-        return dihedrals.copy()
+        return dihedrals
 
     def __generateExclusions(self,bonds):
 
-        exclusions = self.__loadData("exclusions")
+        exclusionsTmp = {}
 
-        if exclusions is None:
+        for bnd in bonds:
+            i,j = bnd
+            exclusionsTmp[i] = []
+            exclusionsTmp[j] = []
+        for bnd in bonds:
+            i,j = bnd
+            exclusionsTmp[i].append(j)
+            exclusionsTmp[j].append(i)
 
-            exclusionsTmp = {}
+        exclusionsTmp = {i:sorted(list(set(data))) for i,data in exclusionsTmp.items()}
 
-            for bnd in bonds:
-                i,j = bnd
-                exclusionsTmp[i] = []
-                exclusionsTmp[j] = []
-            for bnd in bonds:
-                i,j = bnd
-                exclusionsTmp[i].append(j)
-                exclusionsTmp[j].append(i)
+        exclusions = []
+        for i,excl in exclusionsTmp.items():
+            exclusions.append([i,excl.copy()])
 
-            exclusionsTmp = {i:sorted(list(set(data))) for i,data in exclusionsTmp.items()}
+        #Sort according i
+        exclusions = sorted(exclusions,key=lambda x: x[0])
 
-            exclusions = []
-            for i,excl in exclusionsTmp.items():
-                exclusions.append([i,excl.copy()])
-
-            #Sort according i
-            exclusions = sorted(exclusions,key=lambda x: x[0])
-
-            self.__saveToData(exclusions,"exclusions")
-
-        return exclusions.copy()
+        return exclusions
 
     def __init__(self,name,**params):
         super().__init__(_type = self.__class__.__name__,
@@ -225,11 +164,6 @@ class ICOSPHERE(modelBase):
                          requiredParameters  = self.requiredParameters,
                          definedSelections   = self.definedSelections,
                          **params)
-
-        ############################################################
-
-        self.modelData = "./data/ICOSPHERE.json"
-        self.modelData = os.path.join(os.path.dirname(os.path.realpath(__file__)),self.modelData)
 
         ############################################################
 

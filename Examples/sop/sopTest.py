@@ -1,5 +1,11 @@
 import VLMP
 
+import os, tarfile
+
+if not os.path.exists("data/3dkt.pdb"):
+    with tarfile.open("data.tar.gz") as f:
+        f.extractall()
+
 from VLMP.utils.units import picosecond2KcalMol_A_time
 
 ps2AKMA = picosecond2KcalMol_A_time()
@@ -16,7 +22,7 @@ for i in range(copies):
                            "ensemble":[{"type":"NVT","parameters":{"box":[10000.0,10000.0,10000.0],"temperature":300.0}}],
                            "integrators":[{"type":"BBK","parameters":{"timeStep":0.02*ps2AKMA,"frictionConstant":1.0,"integrationSteps":1000000}}],
                            "models":[{"type":"SOP",
-                                     "parameters":{"PDB":"3dkt.pdb"}
+                                     "parameters":{"PDB":"data/3dkt.pdb"}
                                      }],
                            "simulationSteps":[{"type":"saveState","parameters":{"intervalStep":10000,
                                                                                 "outputFilePath":"test",

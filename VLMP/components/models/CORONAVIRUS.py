@@ -11,7 +11,6 @@ import random
 from scipy.spatial import cKDTree
 
 import numpy as np
-import orthopoly
 
 from . import modelBase
 
@@ -266,10 +265,13 @@ class CORONAVIRUS(modelBase):
             self.logger.error(f"[CORONAVIRUS] The number of lipids must be odd, but is: {N}")
             raise Exception("The number of lipids must be odd")
 
-        theta,phi = orthopoly.spherical_harmonic.grid_fibonacci(N)
-        r=np.asarray([radius]*N)
+        #Fibonacci lattice, see Gonzalez, Mathematical Geosciences 42, 49 (2010). N is odd
+        index       = np.arange(-(N//2),N//2+1)
+        goldenRatio = (1.0+np.sqrt(5.0))/2.0
+        theta       = np.arcsin(2*index/N) + np.pi/2.0
+        phi         = np.mod(2*np.pi*index/goldenRatio,2*np.pi)
 
-        positions = np.asarray(orthopoly.spherical_harmonic.sph2cart(r, theta, phi)).T
+        positions = radius*np.asarray([np.sin(theta)*np.cos(phi),np.sin(theta)*np.sin(phi),np.cos(theta)]).T
 
         orientations = []
         for i,pos in enumerate(positions):
@@ -658,7 +660,7 @@ class CORONAVIRUS(modelBase):
         for i,p,q in zip(self.lipidsIds,self.lipidsPositions,self.lipidsOrientations):
             p=np.around(p,2)
             state["data"].append([int(i),list(p),list(q)])
-        for i,p,q in zip(self.spikeIds,self.spikePositions,self.spikeOrientations):
+        for i,p,q in zip(self.spikeIds.ravel(),self.spikePositions,self.spikeOrientations):
             p=np.around(p,2)
             state["data"].append([int(i),list(p),list(q)])
 
@@ -672,7 +674,7 @@ class CORONAVIRUS(modelBase):
             t  = str(t[0])
             id2tpy[id]=t
             structure["data"].append([id,t,0])
-        for id,t,m in zip(self.spikeIds,self.spikeTypes,self.spikeMdls):
+        for id,t,m in zip(self.spikeIds.ravel(),self.spikeTypes,self.spikeMdls):
             id = int(id)
             t  = str(t[0])
             id2tpy[id]=t

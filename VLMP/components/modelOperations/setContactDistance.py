@@ -91,7 +91,7 @@ class setContactDistance(modelOperationBase):
         centersVec = mobCenter-refCenter
         if inv:
             for i in range(mobilePos.shape[0]):
-                mobilePos[i] = mobCenter-2.0*centersVec
+                mobilePos[i] = mobilePos[i]-2.0*centersVec
             centersVec = -centersVec
         centersVec = centersVec/np.linalg.norm(centersVec)
 

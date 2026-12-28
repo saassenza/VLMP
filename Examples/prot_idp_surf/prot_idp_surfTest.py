@@ -21,7 +21,7 @@ for seq in sequences:
                            "integrators":[{"type":"NVE","parameters":{"timeStep":0.005*ps2AKMA,"integrationSteps":10000000}}],
                            "models":[{"type":"PROTEIN_IDP_PROTEIN",
                                       "parameters":{
-                                                    "PDB2":"1ema.pdb",
+                                                    "PDB2":"../prot_idp/1ema.pdb",
                                                     "PDB2_conn":"start",
                                                     "sequence":sequences[seq],
                                                     "cutOffVerletFactor":1.1,
