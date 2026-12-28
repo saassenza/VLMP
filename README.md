@@ -50,6 +50,14 @@ cd VLMP
 pip install .
 ```
 
+This fork needs pyUAMMD >= 1.2.1, which is not in PyPI: install it first, from the UAMMD-structured fork
+(only Python, no CUDA needed):
+
+```bash
+pip install --force-reinstall --no-deps "git+https://github.com/saassenza/UAMMD-structured@develop"
+pip install deepdiff
+```
+
 ### Verifying Installation
 
 ```python
