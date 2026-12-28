@@ -47,6 +47,8 @@ class idsHandler:
     def _getIdsProperty(self,globalIds,propertyName):
         idsProperty = []
 
+        modelTypes = {} #getTypes() returns a copy of all the types: call it once per model, not per particle
+
         for i in globalIds:
             mdlIndex, localId = self.__getModelLocalId(i)
 
@@ -55,7 +57,10 @@ class idsHandler:
             typeIndex = getLabelIndex("type",mdl.getStructure()["labels"])
             itype     = mdl.getStructure()["data"][localId][typeIndex]
 
-            idsProperty.append(mdl.getTypes().getTypes()[itype][propertyName])
+            if mdlIndex not in modelTypes:
+                modelTypes[mdlIndex] = mdl.getTypes().getTypes()
+
+            idsProperty.append(modelTypes[mdlIndex][itype][propertyName])
 
         return idsProperty
 

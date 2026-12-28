@@ -1,5 +1,4 @@
 import os
-import copy
 
 import logging
 
@@ -159,7 +158,8 @@ class modelBase(metaclass=abc.ABCMeta):
         if self._forceField is not None:
             sim["topology"]["forceField"] = self.getForceField()
 
-        return simulation(copy.deepcopy(sim),DEBUG_MODE)
+        #No deepcopy here: simulation() already copies its input
+        return simulation(sim,DEBUG_MODE)
 
     @classmethod
     def __subclasshook__(cls, subclass):

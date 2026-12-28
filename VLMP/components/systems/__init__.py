@@ -1,5 +1,4 @@
 import os
-import copy
 
 import logging
 
@@ -69,7 +68,8 @@ class systemBase:
     ########################################################
 
     def getSimulation(self,DEBUG_MODE = False):
-        return simulation({"system":copy.deepcopy(self.getSystem())},DEBUG_MODE)
+        #No deepcopy here: simulation() already copies its input
+        return simulation({"system":self.getSystem()},DEBUG_MODE)
 
 ############### IMPORT ALL SYSTEMS ###############
 

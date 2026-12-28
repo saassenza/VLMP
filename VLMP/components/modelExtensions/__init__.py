@@ -193,7 +193,8 @@ class modelExtensionBase(idsHandler):
                 sim["topology"]["forceField"][ext]["parameters"]["group"] = self.getName()
             sim["topology"]["forceField"]["group_"+self.getName()] = self._group
 
-        return simulation(copy.deepcopy(sim),DEBUG_MODE)
+        #No deepcopy here: simulation() already copies its input
+        return simulation(sim,DEBUG_MODE)
 
 ############### IMPORT ALL MODEL EXTENSIONS ###############
 

@@ -191,7 +191,8 @@ class simulationStepBase(idsHandler):
                 simulationStep["simulationStep"][sim]["parameters"]["group"] = self.getName()
             simulationStep["simulationStep"]["group"+self.getName()] = self._group
 
-        return simulation(copy.deepcopy(simulationStep),DEBUG_MODE)
+        #No deepcopy here: simulation() already copies its input
+        return simulation(simulationStep,DEBUG_MODE)
 
 ############### IMPORT ALL SIMULATION STEPS ###############
 

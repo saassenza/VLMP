@@ -106,7 +106,8 @@ class integratorBase:
             "data":[[1,self._name,self.getIntegrationSteps()]]
         }
 
-        return simulation(copy.deepcopy(sim),DEBUG_MODE)
+        #No deepcopy here: simulation() already copies its input
+        return simulation(sim,DEBUG_MODE)
 
 ############### IMPORT ALL INTEGRATORS ###############
 

@@ -253,7 +253,7 @@ class MADna(modelBase):
             for p in selection["particleId"]:
                 idsSel.add(p)
         else:
-            idsSel=set(range(self.nAtoms))
+            idsSel=None #All the particles
 
         if "type" in selection.keys():
             for t in selection["type"]:
@@ -282,7 +282,7 @@ class MADna(modelBase):
                     bpi = self.seqLen + bpi + 1
                 basePairIndexSel.add(bpi)
         else:
-            basePairIndexSel = set(list(range(self.seqLen)))
+            basePairIndexSel = range(self.seqLen)
 
         if "basePairType" in selection.keys():
             for bpt in selection["basePairType"]:
@@ -290,13 +290,20 @@ class MADna(modelBase):
         else:
             basePairTypeSel = set(["A","C","G","T"])
 
-        for info in self.structure.values():
+        #A single base pair (building the topology makes ~90 such calls per base pair): only its beads are checked,
+        #not the whole molecule. Otherwise the cost is quadratic in the length of the sequence.
+        if "basePairIndex" in selection.keys() and len(basePairIndexSel) == 1:
+            beads = self.basePairBeads.get(next(iter(basePairIndexSel)),[])
+        else:
+            beads = self.structure.values()
+
+        for info in beads:
             i=info["index"]
             t=info["type"]
             s=info["strand"]
             bpi=info["basePairIndex"]
             bpt=info["basePairType"]
-            if (i in idsSel) and (t in typeSel) and (s in strandSel) and (bpi in basePairIndexSel) and (bpt in basePairTypeSel):
+            if (idsSel is None or i in idsSel) and (t in typeSel) and (s in strandSel) and (bpi in basePairIndexSel) and (bpt in basePairTypeSel):
                 indices.append(info["index"])
 
         return list(set(indices))
@@ -343,6 +350,11 @@ class MADna(modelBase):
         for index,info in self.structure.items():
             info.update({"index":index})
             info.update({"basePairType":self.seq[self.structure[index]["basePairIndex"]-1]})
+
+        #Beads of each base pair, used by _processSelection
+        self.basePairBeads = {}
+        for info in self.structure.values():
+            self.basePairBeads.setdefault(info["basePairIndex"],[]).append(info)
 
         #for index,info in self.structure.items():
         #    print(index,info)
