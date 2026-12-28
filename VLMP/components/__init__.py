@@ -10,9 +10,21 @@ class idsHandler:
 
     _id2model   = None
     _id2localId = None
+    _rows       = None
 
     def __getModelLocalId(self, i):
         return idsHandler._id2model[i], idsHandler._id2localId[i]
+
+    def __getRow(self, section, mdlIndex, localId):
+        #Row of a particle in the data of the "state" or "structure" of its model. The rows can be
+        #in any order (in MADna the structure is not sorted by id).
+        key = (section,mdlIndex)
+        if key not in idsHandler._rows:
+            mdl  = idsHandler._models[mdlIndex]
+            info = mdl.getState() if section == "state" else mdl.getStructure()
+            idIndex = getLabelIndex("id",info["labels"])
+            idsHandler._rows[key] = {entry[idIndex]:row for row,entry in enumerate(info["data"])}
+        return idsHandler._rows[key][localId]
 
     def __init__(self,
                  models):
@@ -29,6 +41,7 @@ class idsHandler:
 
             idsHandler._id2model   = [None]*N
             idsHandler._id2localId = [None]*N
+            idsHandler._rows       = {}
 
             offset = 0
             for mdlIndex,mdl in enumerate(idsHandler._models):
@@ -55,7 +68,7 @@ class idsHandler:
             mdl = idsHandler._models[mdlIndex]
 
             typeIndex = getLabelIndex("type",mdl.getStructure()["labels"])
-            itype     = mdl.getStructure()["data"][localId][typeIndex]
+            itype     = mdl.getStructure()["data"][self.__getRow("structure",mdlIndex,localId)][typeIndex]
 
             if mdlIndex not in modelTypes:
                 modelTypes[mdlIndex] = mdl.getTypes().getTypes()
@@ -73,7 +86,7 @@ class idsHandler:
             mdl = idsHandler._models[mdlIndex]
 
             stateIndex = getLabelIndex(stateName,mdl.getState()["labels"])
-            stateValue = mdl.getState()["data"][localId][stateIndex]
+            stateValue = mdl.getState()["data"][self.__getRow("state",mdlIndex,localId)][stateIndex]
 
             idsState.append(stateValue)
 
@@ -94,7 +107,7 @@ class idsHandler:
                 maxStruct = structOffset
                 if structureName in structLabels:
                     structIndex  = getLabelIndex(structureName,structLabels)
-                    structValue  = mdl.getStructure()["data"][localId][structIndex]
+                    structValue  = mdl.getStructure()["data"][self.__getRow("structure",mdlIndex,localId)][structIndex]
 
                     id2struct[i] = structValue+structOffset
                 else:
@@ -128,16 +141,17 @@ class idsHandler:
             mdl = idsHandler._models[mdlIndex]
 
             stateIndex = getLabelIndex(stateName,mdl.getState()["labels"])
+            row        = self.__getRow("state",mdlIndex,localId)
 
             #Check if state is valid
-            if type(s) != type(mdl.getState()["data"][localId][stateIndex]):
+            if type(s) != type(mdl.getState()["data"][row][stateIndex]):
                 logger.error(f"[ModelOperation] State value {s} for state \"{stateName}\" is not valid."
-                             f" State value type is {type(s)} but should be {type(mdl.getState()['data'][localId][stateIndex])}")
+                             f" State value type is {type(s)} but should be {type(mdl.getState()['data'][row][stateIndex])}")
                 raise Exception(f"State is not valid")
             else:
                 if type(s) == list:
-                    if len(s) != len(mdl.getState()["data"][localId][stateIndex]):
+                    if len(s) != len(mdl.getState()["data"][row][stateIndex]):
                         logger.error(f"[ModelOperation] State value {s} for state \"{stateName}\" is not valid, length does not match")
                         raise Exception(f"State is not valid")
 
-                mdl.getState()["data"][localId][stateIndex] = s
+                mdl.getState()["data"][row][stateIndex] = s
