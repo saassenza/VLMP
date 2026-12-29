@@ -143,6 +143,13 @@ class modelBase(metaclass=abc.ABCMeta):
 
     ########################################################
 
+    def checkCompatibility(self,models):
+        """ Raise an exception if this model cannot be in the same simulation as the others.
+            "models" are all the models of the simulation, this one included """
+        pass
+
+    ########################################################
+
     def getSimulation(self,DEBUG_MODE = False):
 
         # Create simulation

@@ -6,6 +6,8 @@ import logging
 
 import itertools
 
+from numbers import Real
+
 from . import modelBase
 from ...utils.input import getSubParameters
 
@@ -24,9 +26,9 @@ class MADna(modelBase):
       balance between computational efficiency and accuracy in representing DNA structure
       and dynamics.
       <p>
-      The model allows for customization of electrostatic interactions through the Debye length
-      and dielectric constant parameters. The debyeFactor can be used to adjust the cutoff
-      distance for these interactions.
+      The Debye length and the dielectric constant are computed from the ionic strength (parameter
+      ionicStrength) and the temperature of the ensemble. The debyeFactor can be used to adjust the
+      cutoff distance of the electrostatic interactions.
       <p>
       A 'fast' variant of the model is available, which can be used to speed up simulations
       at the cost of some accuracy. This variant modifies how non-bonded interactions are
@@ -35,10 +37,16 @@ class MADna(modelBase):
       is valid when beads far away in the sequence are kept separated during the simulation.
       For example, when pulling a DNA strand. In this variant there is NO excluded volume (WCA), and the phosphates
       interact only if they are closer along the sequence than the electrostatic cutoff (divided by 3.4 A, times fastFactor).
+      A simulation cannot contain both 'fast' and standard MADna molecules: the electrostatics of the 'fast' ones would be counted twice.
       <p>
       The model reads its core parameters from a JSON file, which can be specified using
       the inputModelData parameter. This allows for easy modification and extension of the
       model's base parameters.
+      <p>
+      Selections: 'type' (S, P, A, C, G, T, or B for any base), 'strand' (1 or 2), 'basePairIndex' (from 1; negative numbers
+      count from the end, -1 is the last one), 'basePairType' (base pairs whose base in strand 1 is the given one: A, C, G, T)
+      and 'particleId'. Several values can be given, separated by spaces, and selections can be combined, e.g.
+      'dna strand 1 and dna basePairIndex 1 2'.
       <p>
       Electrostatics (Debye-Hückel) acts between all the pairs of phosphates, as in the reference LAMMPS implementation. The pairs
       within three bonds (consecutive phosphates of a strand), which are not in the neighbour list, are added as bonds
@@ -46,12 +54,12 @@ class MADna(modelBase):
       <p>
       For more details on the underlying force field, see [Assenza2022]_.",
      "parameters":{
-        "sequence":{"description":"DNA sequence to be modeled. Must be a string of valid DNA bases (A, T, C, G).",
+        "sequence":{"description":"DNA sequence to be modeled. At least two bases, in capital letters (A, C, G, T).",
                     "type":"str"},
-        "inputModelData":{"description":"Path to the JSON file containing model parameters. Allows for customization of base model parameters.",
+        "inputModelData":{"description":"Path to the JSON file containing model parameters. Allows for customization of base model parameters. A relative path is searched in the working folder and then in the folder of the model.",
                           "type":"str",
                           "default":"./data/MADna.json"},
-        "ionicStrength": {"description": "ionic strength of the solution (units: mM)", "type": "float", "default": 150 mM},
+        "ionicStrength": {"description": "ionic strength of the solution (units: mM)", "type": "float", "default": 150.0},
         "debyeFactor":{"description":"Factor to scale the Debye length. Used to set the cutoff distance for electrostatic interactions.",
                        "type":"float",
                        "default":4.0},
@@ -200,18 +208,30 @@ class MADna(modelBase):
 
         ############################################################
 
+        #A file given by the user is searched first in the working folder, then in the folder of the model
         self.modelData = params.get("inputModelData","./data/MADna.json")
-        self.modelData = os.path.join(os.path.dirname(os.path.realpath(__file__)),self.modelData)
+        if "inputModelData" not in params or not os.path.isfile(self.modelData):
+            self.modelData = os.path.join(os.path.dirname(os.path.realpath(__file__)),self.modelData)
+        if not os.path.isfile(self.modelData):
+            self.logger.error(f"[MADna] File inputModelData \"{params['inputModelData']}\" not found")
+            raise Exception("File with the model parameters not found")
 
         with open(self.modelData,"r") as f:
             self.model = json.load(f)
 
         self.seq    = params.get("sequence")
+        bases       = sorted(self.model["PAIRS"])
+        if not isinstance(self.seq,str) or len(self.seq) < 2 or not set(self.seq).issubset(bases):
+            self.logger.error(f"[MADna] The sequence has to be a string of at least two bases, only {bases} (capital letters). But is: {self.seq!r}")
+            raise Exception("Not correct sequence")
         self.seqLen = len(self.seq)
         self.nAtoms = self.seqLen*6-2
 
 
         ionicStrength = params.get("ionicStrength", 150.0)
+        if not isinstance(ionicStrength,Real) or not 0.0 < ionicStrength < math.inf:
+            self.logger.error(f"[MADna] The ionic strength (mM) has to be a positive number. But is: {ionicStrength!r}")
+            raise Exception("Not correct ionic strength")
         Tloc = self.getEnsemble().getEnsembleComponent("temperature")
         self.dielectricConstant = 5321./Tloc + 233.76 - 0.9297*Tloc + 0.1417*1e-2*Tloc*Tloc - 0.8292*1e-6*Tloc*Tloc*Tloc
         kBT = self.getUnits().getConstant("KBOLTZ")*Tloc
@@ -223,7 +243,7 @@ class MADna(modelBase):
 
         self.legacy = bool(params.get("legacy",False))
 
-        self.variantName, self.variantParams = getSubParameters("variant",params)
+        self.variantName, self.variantParams = getSubParameters("variant",{"variant":params.get("variant") or {}}) #None: standard model
         if   self.variantName is None:
             pass
         elif self.variantName == "fast":
@@ -288,14 +308,14 @@ class MADna(modelBase):
 
         if "basePairIndex" in selection.keys():
             for bpi in selection["basePairIndex"]:
-                if bpi > self.seqLen or bpi == 0:
-                    self.logger.error(f"[MADna] Base pair has to be a number between 1 and {self.seqLen}. But is:{bpi}")
+                if bpi == 0 or abs(bpi) > self.seqLen:
+                    self.logger.error(f"[MADna] Base pair has to be a number between 1 and {self.seqLen}, or between -{self.seqLen} and -1. But is:{bpi}")
                     raise Exception("Base pair index out of range")
                 if bpi < 0:
                     bpi = self.seqLen + bpi + 1
                 basePairIndexSel.add(bpi)
         else:
-            basePairIndexSel = range(self.seqLen)
+            basePairIndexSel = range(1,self.seqLen+1)
 
         if "basePairType" in selection.keys():
             for bpt in selection["basePairType"]:
@@ -984,16 +1004,25 @@ class MADna(modelBase):
         self.setStructure(struct)
         self.setForceField(forceField)
 
+    def checkCompatibility(self,models):
+        #The non-bonded potentials of the standard model act on all the particles of the simulation. They would be added
+        #to the electrostatics that the variant "fast" has as bonds.
+        variants = {mdl.variantName for mdl in models if isinstance(mdl,MADna)}
+        if len(variants) > 1:
+            self.logger.error("[MADna] Standard and \"fast\" MADna molecules cannot be in the same simulation: "
+                              "the electrostatics of the \"fast\" ones would be counted twice. Use the same variant for all of them")
+            raise Exception("Different MADna variants in the same simulation")
+
     def processSelection(self,selectionType,selectionOptions):
         #Options is always a string
 
         if selectionType == "type":
             #Options has to be a list of strings
-            #Example: ["S","P"]
+            #Example: ["S","P"]. "B" is any base
             options = [str(x) for x in selectionOptions.split()]
             for opt in options:
-                if opt not in ["S","P","B"]:
-                    self.logger.error(f"[MADna] Type has to be one of the following: S, P, B. But is:{opt}")
+                if opt not in ["S","P","B","A","C","G","T"]:
+                    self.logger.error(f"[MADna] Type has to be one of the following: S, P, B, A, C, G, T. But is:{opt}")
                     raise Exception("Type not recognized")
             return self._processSelection(**{"type":options})
 
@@ -1011,6 +1040,15 @@ class MADna(modelBase):
             #Options to be a list of integers
             options = [int(x) for x in selectionOptions.split()]
             return self._processSelection(**{"basePairIndex":options})
+
+        if selectionType == "basePairType":
+            #Options has to be a list of strings: base in the strand 1
+            options = [str(x) for x in selectionOptions.split()]
+            for opt in options:
+                if opt not in ["A","C","G","T"]:
+                    self.logger.error(f"[MADna] Base pair type has to be one of the following: A, C, G, T. But is:{opt}")
+                    raise Exception("Base pair type not recognized")
+            return self._processSelection(**{"basePairType":options})
 
         if selectionType == "particleId":
             #Options to be a list of integers

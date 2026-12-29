@@ -465,6 +465,9 @@ class VLMP:
 
             models = [simulationBuffer[model] for model in models]
 
+            for mdl in models:
+                mdl.checkCompatibility(models)
+
             ############### MODEL OPERATIONS ###############
 
             _ = self.__processSimulationPoolSection(simulationBuffer = simulationBuffer,

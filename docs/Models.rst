@@ -655,15 +655,19 @@ References:
 MADna
 -----
 
-	:author: Pablo Ibáñez-Freire
+	:author: Pablo Ibáñez-Freire (modified by S. Assenza on 2023-02-05)
 
  MADna model for DNA simulation. This model implements a coarse-grained representation of DNA based on the MADna force field, which provides accurate sequence-dependent conformational and elastic properties of double-stranded DNA. The model offers a balance between computational efficiency and accuracy in representing DNA structure and dynamics. 
 
- The model allows for customization of electrostatic interactions through the Debye length and dielectric constant parameters. The debyeFactor can be used to adjust the cutoff distance for these interactions. 
+ The Debye length and the dielectric constant are computed from the ionic strength (parameter ionicStrength) and the temperature of the ensemble. The debyeFactor can be used to adjust the cutoff distance of the electrostatic interactions. 
 
- A 'fast' variant of the model is available, which can be used to speed up simulations at the cost of some accuracy. This variant modifies how non-bonded interactions are computed. Non bonded interactions (WCA and Debye-Hückel) are using bonds. This means that the neighbor list is not used and the interactions pairs are precomputed. Thus, this approach is valid when beads far away in the sequence are kept separated during the simulation. For example, when pulling a DNA strand. 
+ A 'fast' variant of the model is available, which can be used to speed up simulations at the cost of some accuracy. This variant modifies how non-bonded interactions are computed. Non bonded interactions (WCA and Debye-Hückel) are using bonds. This means that the neighbor list is not used and the interactions pairs are precomputed. Thus, this approach is valid when beads far away in the sequence are kept separated during the simulation. For example, when pulling a DNA strand. In this variant there is NO excluded volume (WCA), and the phosphates interact only if they are closer along the sequence than the electrostatic cutoff (divided by 3.4 A, times fastFactor). A simulation cannot contain both 'fast' and standard MADna molecules: the electrostatics of the 'fast' ones would be counted twice. 
 
  The model reads its core parameters from a JSON file, which can be specified using the inputModelData parameter. This allows for easy modification and extension of the model's base parameters. 
+
+ Selections: 'type' (S, P, A, C, G, T, or B for any base), 'strand' (1 or 2), 'basePairIndex' (from 1; negative numbers count from the end, -1 is the last one), 'basePairType' (base pairs whose base in strand 1 is the given one: A, C, G, T) and 'particleId'. Several values can be given, separated by spaces, and selections can be combined, e.g. 'dna strand 1 and dna basePairIndex 1 2'. 
+
+ Electrostatics (Debye-Hückel) acts between all the pairs of phosphates, as in the reference LAMMPS implementation. The pairs within three bonds (consecutive phosphates of a strand), which are not in the neighbour list, are added as bonds (force field entry 'bonds_DH'). Until 2026-12-28 these pairs were missing: 'legacy' gives that model. 
 
  For more details on the underlying force field, see [Assenza2022]_.
 
@@ -677,7 +681,7 @@ MADna
 	  - Type
 	  - Default
 	* - sequence
-	  - DNA sequence to be modeled. Must be a string of valid DNA bases (A, T, C, G).
+	  - DNA sequence to be modeled. At least two bases, in capital letters (A, C, G, T).
 	  - str
 	  - 
 .. list-table:: Optional Parameters
@@ -689,26 +693,26 @@ MADna
 	  - Description
 	  - Type
 	  - Default
-	* - debyeLength
-	  - Debye length for electrostatic interactions. Controls the range of electrostatic forces.
-	  - float
-	  - 10.8
+	* - legacy
+	  - True: the model as it was before 2026-12-28, without electrostatics between consecutive phosphates of a strand (to continue old projects). It cannot be in the same simulation set as the new model (different force field entries). No effect on the variant 'fast', which always had it.
+	  - bool
+	  - False
 	* - inputModelData
-	  - Path to the JSON file containing model parameters. Allows for customization of base model parameters.
+	  - Path to the JSON file containing model parameters. Allows for customization of base model parameters. A relative path is searched in the working folder and then in the folder of the model.
 	  - str
 	  - ./data/MADna.json
-	* - dielectricConstant
-	  - Dielectric constant of the medium. Affects the strength of electrostatic interactions.
-	  - float
-	  - 78.3
-	* - debyeFactor
-	  - Factor to scale the Debye length. Used to set the cutoff distance for electrostatic interactions.
-	  - float
-	  - 4.0
 	* - variant
 	  - Variant of the model to use. 'fast' option available for improved computational speed.
 	  - str
 	  - 
+	* - ionicStrength
+	  - ionic strength of the solution (units: mM)
+	  - float
+	  - 150.0
+	* - debyeFactor
+	  - Factor to scale the Debye length. Used to set the cutoff distance for electrostatic interactions.
+	  - float
+	  - 4.0
 
 Example:
 
@@ -718,8 +722,7 @@ Example:
 		"type": "MADna",
 		"parameters":{
 			"sequence": "ATCGGATCCGAT",
-			"debyeLength": 10.8,
-			"dielectricConstant": 78.3,
+			"ionicStrength": 150,
 			"debyeFactor": 4.0,
 			"variant": "fast"
 		}

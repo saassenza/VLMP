@@ -11,11 +11,11 @@ Let's take the MADna model for coarse-grained DNA as an example:
                "name":"dna",
                "type":"MADna",
                "parameters":{"sequence":"GATACA",
-                             "debyeLength":debyeLength}
+                             "ionicStrength":150.0}
                }]
 
 As observed, this component takes the data necessary to generate the particles and the required potentials of the MADna model, 
-such as the sequence or Debye length. However, it's important to note what is happening underneath. 
+such as the sequence or the ionic strength. However, it's important to note what is happening underneath. 
 The model defines the types. In this case, it adds the types of the beads in the model. 
 If the "basic" type is selected, the model will add the corresponding information for each bead, such as mass, radius, and charge. 
 Subsequently, it will add the particles, first their position and then the definition of the topology. 
@@ -38,12 +38,12 @@ It is important to note that different models can be combined. We can even place
           {"name":"dna1",
            "type":"MADna",
            "parameters":{"sequence":"GATACA",
-                         "debyeLength":debyeLength}
+                         "ionicStrength":150.0}
           },
           {"name":"dna2",
            "type":"MADna",
            "parameters":{"sequence":"ACATAG",
-                         "debyeLength":debyeLength}
+                         "ionicStrength":150.0}
           }]
 
 In this case, we simulate two DNA sequences. By adding a potential for their interaction, we could study DNA-DNA interaction phenomena.
