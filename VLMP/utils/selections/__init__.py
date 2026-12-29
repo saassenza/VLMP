@@ -158,7 +158,7 @@ def processSelections(models,selections):
         tokens = procExpr.split()
         procTokens = []
         ignoreTokens = 0
-        for tk in tokens:
+        for position,tk in enumerate(tokens):
             tk = tk.strip()
             if ignoreTokens > 0:
                 ignoreTokens -= 1
@@ -177,7 +177,7 @@ def processSelections(models,selections):
                 try:
                     # Get all next tokens which are not logical operators nor special selections
                     currentModelSelection = []
-                    for i in range(tokens.index(tk)+1,len(tokens)):
+                    for i in range(position+1,len(tokens)):
                         if tokens[i] in logicalOperators or tokens[i] in specialSelections:
                             break
                         else:
