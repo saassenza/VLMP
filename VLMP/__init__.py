@@ -92,6 +92,6 @@ if "-m" not in sys.argv:
     if getattr(pyUAMMD,"__fork__",None) != "saassenza":
         raise ImportError(f"VLMP needs the pyUAMMD of the fork saassenza/UAMMD-structured, but found another one in "
                           f"{os.path.dirname(pyUAMMD.__file__)}. Install it with: pip install --force-reinstall --no-deps "
-                          "\"git+https://github.com/saassenza/UAMMD-structured@develop\"")
+                          "\"git+https://github.com/saassenza/UAMMD-structured@main\"")
 
     from .VLMP  import VLMP

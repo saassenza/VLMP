@@ -54,7 +54,7 @@ This fork needs pyUAMMD >= 1.2.1, which is not in PyPI: install it first, from t
 (only Python, no CUDA needed):
 
 ```bash
-pip install --force-reinstall --no-deps "git+https://github.com/saassenza/UAMMD-structured@develop"
+pip install --force-reinstall --no-deps "git+https://github.com/saassenza/UAMMD-structured@main"
 pip install deepdiff
 ```
 
